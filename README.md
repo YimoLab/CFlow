@@ -344,6 +344,8 @@ key 填 `sk-ccp-*` 客户端密钥(或上游 `user_*`,直通模式默认开启)�
 | `port` | `3050` | 监听端口(env `PORT`) |
 | `host` | `127.0.0.1` | 监听地址(env `HOST`);改 `0.0.0.0`/局域网 IP 即对局域网开放代理与管理界面(桌面版同样生效,见「安全须知」) |
 | `apiBase` | `https://api.commandcode.ai` | 上游地址(env `CC_API_BASE`) |
+| `apiPrefix` | `alpha` | 上游路由前缀(env `CC_API_PREFIX`);1.53.1 用 `alpha`,1.95.0 起官方 CLI 改走 `v1` |
+| `clientVersion` | `1.96.2` | 对外自报的 CLI 版本(env `CC_CLIENT_VERSION`),过上游最低版本闸门;信封形状仍为 1.53.1 |
 | `projectSlug` | `cc-proxy` | x-project-slug(env `PROJECT_SLUG`) |
 | `apiKey` | 空 | 上游 key 兜底:请求不带凭据时使用(env 无,仅配置) |
 | `logFile` / `logLevel` | 空 / `info` | 日志文件与级别(env `LOG_FILE`) |
@@ -356,6 +358,10 @@ key 填 `sk-ccp-*` 客户端密钥(或上游 `user_*`,直通模式默认开启)�
 | `emptySystemPlaceholder` | `true` | 无 system 时发空格占位,阻止上游注入 7.5K 默认提示词 |
 | `allowDirectUpstreamKey` | `true` | `user_*` 直通开关;关闭后只认客户端密钥 |
 | `logRetentionDays` | `30` | 请求日志保留天数 |
+
+上游自 1.96.0 起按 `x-command-code-version` 做最低版本闸门。`clientVersion` 只改对外自报的版本
+(请求头与 lifecycle 的 `cliVersion`),不改变 1.53.1 的 wire 形状;上游再抬门槛时改这个值即可。
+若上游进一步下线 `/alpha` 路由,把 `apiPrefix` 设为 `v1`(需自行确认信封兼容)。
 
 ### 运行时旋钮(仅环境变量)
 

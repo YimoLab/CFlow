@@ -2,6 +2,8 @@
   "port": 3050,
   "host": "127.0.0.1",
   "apiBase": "https://api.commandcode.ai",
+  "apiPrefix": "alpha",
+  "clientVersion": "1.96.2",
   "projectSlug": "cc-proxy",
   "apiKey": "",
   "logFile": "",

@@ -68,7 +68,7 @@ export interface Overview {
   today: { requests: number; errors: number; inputTokens: number; outputTokens: number; cachedTokens: number };
   last24h: { from: number; to: number; buckets: { ts: number; requests: number; tokens: number }[] };
   modelCount: number;
-  drift: { lastCheckedAt: number | null; latestVersion: string | null; protocolVersion: string; changed: boolean; lastError: string | null };
+  drift: { lastCheckedAt: number | null; latestVersion: string | null; protocolVersion: string; clientVersion: string; changed: boolean; lastError: string | null };
 }
 
 export interface RequestRow {
@@ -95,7 +95,7 @@ export interface UsageRow {
 }
 
 export interface Settings {
-  port?: number; host?: string; apiBase?: string; projectSlug?: string;
+  port?: number; host?: string; apiBase?: string; apiPrefix?: string; clientVersion?: string; projectSlug?: string;
   logFile?: string; logLevel?: string; zdr?: boolean; useProviderModels?: boolean;
   modelRefreshIntervalMs?: number; accountUsageRefreshMs?: number; allowDirectUpstreamKey?: boolean; logRetentionDays?: number;
   emptySystemPlaceholder?: boolean; dataDir?: string;

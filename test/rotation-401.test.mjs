@@ -24,6 +24,7 @@ const KEY_DIRECT = 'user_rot401_direct_dead3';
 
 // A 的凭据是否处于失效状态(401);恢复 = false 后上游对 A 正常应答
 let aInvalid = true;
+let versionRejected = false;
 
 const UNAUTHORIZED = JSON.stringify({
   success: false,
@@ -34,6 +35,11 @@ const mock = await startMockUpstream({
   onRequest: (req, res) => {
     const auth = req.headers['authorization'];
     const isA = auth === `Bearer ${KEY_A}`;
+    if (versionRejected && req.url === '/alpha/generate') {
+      res.writeHead(401, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ error: { message: 'This version of Command Code is no longer supported. Upgrade to the latest version (1.96.0 or later)' } }));
+      return false;
+    }
     // 用量四连 + 探活(/alpha/whoami):A 失效期间同样 401(鉴权真实生效);
     // 注意先于 generate 分支判断 —— generate 不能被这里吞掉
     const isQuad = req.url.startsWith('/alpha/whoami') || req.url.startsWith('/alpha/billing/')
@@ -109,6 +115,22 @@ const statusOf = (name) => {
   }
 };
 const recentLogs = async () => (await (await proxy.get('/admin/api/logs?limit=20')).json()).rows;
+
+test('版本限制不切换账号，也不标记密钥失效', async () => {
+  versionRejected = true;
+  try {
+    const response = await chat();
+    assert.equal(response.status, 400);
+    const { error } = await response.json();
+    assert.equal(error.code, 'unsupported_client_version');
+    assert.match(error.message, /1\.96\.0/);
+    assert.equal(genAuths().length, 1);
+    assert.equal((await rowA()).windowState.blocked, false);
+  } finally {
+    versionRejected = false;
+    mock.seen.length = 0;
+  }
+});
 
 test('上游 401(key 失效)→ 当笔轮转到 B,A 落 invalid 运行标记不落库', async () => {
   const r = await chat();

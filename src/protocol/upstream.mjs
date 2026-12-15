@@ -1,27 +1,52 @@
 // 派生自 MAXeaglet/commandcode-proxy(MIT,基线 9bdfafc)的单文件 proxy.mjs —— 纯移动拆分,实现与原注释逐字保留。
 // 唯一适配:原模块级 let consecutiveTimeouts 被三个路由模块读写,改为导出可变对象 timeoutStats(语义不变)。
 import crypto from 'crypto';
-import { CFG } from '../config.mjs';
+import { CFG, DEFAULT_CLIENT_VERSION } from '../config.mjs';
 import { slugifyProjectPath, DEVICE_PROFILE } from './fingerprint.mjs';
 import { getSessionId } from './session.mjs';
 import { log, summarizeUpstreamError } from '../log.mjs';
-// 本代理**实际实现**的 wire 协议版本（对齐 command-code@1.53.1 源码）。
-// 真机发的永远是「形状 + 版本号」自洽的组合；如果版本号跟着 npm 走而形状没变，
-// 就变成「自称最新版、却说旧方言」—— 这比版本号过期更容易被行为分析挑出来。
-// 因此这里报的是协议版本，npm 上更新了只告警、不自动改。
+// 本代理**实际实现**的 wire 协议形状对齐 command-code@1.53.1；但上游自 1.96.0 起
+// 按 x-command-code-version 做最低版本闸门。把「对外自报的客户端版本」与「实际协议形状」
+// 拆开：默认自报 1.96.2（config.clientVersion / CC_CLIENT_VERSION），信封仍按 1.53.1 发送。
+// 上游再抬门槛时只需改 clientVersion，无需重写整套协议。
 const CC_PROTOCOL_VERSION = '1.53.1';
-let CC_VERSION = CC_PROTOCOL_VERSION;
+const CLIENT_VERSION_RE = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/;
 const CC_VERSION_REFRESH_MS = 24 * 60 * 60 * 1000; // 24h — 检查一次是否发生漂移
+let lastInvalidClientVersion = null;
 
-// ── 协议漂移检测（只告警，不改版本号） ─────────────
-// 上游 CLI 更新可能带来协议变化。这里只负责提醒「该重新读包对齐了」，
-// 绝不会把 x-command-code-version 改成一个我们并未实现的版本。
+// 上游路由前缀壳：1.53.1 是 /alpha，1.95.0 起官方 CLI 改走 /v1。
+// 默认保持 alpha（现有 wire 契约不变）；若上游只保留 /v1，设 CC_API_PREFIX=v1。
+function apiUrl(path) {
+  const prefix = String(CFG.apiPrefix || 'alpha').replace(/^\/+|\/+$/g, '');
+  const suffix = path.startsWith('/') ? path : `/${path}`;
+  return `${CFG.apiBase}/${prefix}${suffix}`;
+}
+
+function getClientVersion() {
+  const raw = String(CFG.clientVersion ?? '').trim();
+  if (CLIENT_VERSION_RE.test(raw)) return raw;
+  if (raw && raw !== lastInvalidClientVersion) {
+    lastInvalidClientVersion = raw;
+    log('warn', 'Invalid clientVersion, falling back to default', {
+      clientVersion: raw, fallback: DEFAULT_CLIENT_VERSION,
+    });
+  }
+  return DEFAULT_CLIENT_VERSION;
+}
+
+// ── 版本漂移检测（只告警，不改版本号） ─────────────
+// npm 上出现新版本时提醒更新 clientVersion；实际发送的版本只由配置决定。
 // 漂移状态(供 Web 界面展示):只记录最近一次检查结果,不改变检测行为。
-export const driftStatus = { lastCheckedAt: null, latestVersion: null, protocolVersion: CC_PROTOCOL_VERSION, changed: false, lastError: null };
+export const driftStatus = {
+  lastCheckedAt: null, latestVersion: null, protocolVersion: CC_PROTOCOL_VERSION,
+  clientVersion: getClientVersion(), changed: false, lastError: null,
+};
 
 async function checkProtocolDrift() {
   driftStatus.lastCheckedAt = Date.now();
   driftStatus.lastError = null;
+  const advertised = getClientVersion();
+  driftStatus.clientVersion = advertised;
   try {
     const url = 'https://registry.npmjs.org/command-code/latest';
     const res = await fetch(url, { signal: AbortSignal.timeout(10000) });
@@ -30,14 +55,16 @@ async function checkProtocolDrift() {
     const latest = typeof pkg?.version === 'string' ? pkg.version : null;
     if (latest) {
       driftStatus.latestVersion = latest;
-      driftStatus.changed = latest !== CC_PROTOCOL_VERSION;
+      driftStatus.changed = latest !== advertised;
     }
-    if (latest && latest !== CC_PROTOCOL_VERSION) {
-      log('warn', 'CC CLI version drift: protocol may have changed, re-align from the npm package', {
-        implemented: CC_PROTOCOL_VERSION, latest,
+    if (latest && latest !== advertised) {
+      log('warn', 'CC CLI version drift: advertised clientVersion differs from npm latest; bump config.clientVersion to stay current', {
+        protocolVersion: CC_PROTOCOL_VERSION, clientVersion: advertised, latest,
       });
     } else if (latest) {
-      log('info', 'CC CLI version in sync', { version: latest });
+      log('info', 'CC CLI advertised version in sync', {
+        protocolVersion: CC_PROTOCOL_VERSION, clientVersion: advertised,
+      });
     }
   } catch (e) {
     driftStatus.lastError = e.message;
@@ -201,6 +228,11 @@ function mapCcError(ccStatus, ccBody) {
     }
   }
 
+  if (ccStatus === 401 && /this version of command code is no longer supported/i.test(message)) {
+    const versionCode = 'unsupported_client_version';
+    return { status: 400, code: versionCode, body: { error: { message, type: 'invalid_request_error', code: versionCode } } };
+  }
+
   // CC 429 响应可能带 retry-after
   if (ccStatus === 429) {
     return {
@@ -276,7 +308,7 @@ function mapCcEventError(event) {
 // ── 流式转发 ────────────────────────────────────────
 
 async function forwardToCC(body, apiKey, incomingHeaders = {}, signal, promptCacheKey) {
-  const url = `${CFG.apiBase}/alpha/generate`;
+  const url = apiUrl('/generate');
   const traceparent = generateTraceparent();
   const sessionId = getSessionId(incomingHeaders, apiKey, promptCacheKey);
   // CLI 的 toWireThreadId：只有合法 UUID 才放进信封，否则整个键省略。
@@ -289,12 +321,14 @@ async function forwardToCC(body, apiKey, incomingHeaders = {}, signal, promptCac
     body = ordered;
   }
 
-  // 与 CLI 的 buildCommandAuthHeaders 对齐：没有 x-co-flag；User-Agent 固定 "cli"
+  // 与 CLI 的 buildCommandAuthHeaders 对齐：没有 x-co-flag；User-Agent 固定 "cli"；
+  // 声称 1.96.x 时同时带上该版本客户端必发的 x-cli-surface。
   const headers = {
     'Content-Type': 'application/json',
     'User-Agent': 'cli',
-    'x-command-code-version': CC_VERSION,
+    'x-command-code-version': getClientVersion(),
     'x-cli-environment': 'production',
+    'x-cli-surface': 'cli',
     'x-project-slug': slugifyProjectPath(DEVICE_PROFILE.projectDir),
     'x-taste-learning': 'false',
     'x-session-id': sessionId,
@@ -325,7 +359,7 @@ function toOpenAIFinishReason(finishReason) {
 }
 
 export {
-  CC_PROTOCOL_VERSION, CC_VERSION, CC_VERSION_REFRESH_MS, checkProtocolDrift,
+  CC_PROTOCOL_VERSION, getClientVersion, apiUrl, CC_VERSION_REFRESH_MS, checkProtocolDrift,
   timeoutStats, TIMEOUT_REDUCE_CONTEXT_THRESHOLD,
   generateTraceparent,
   normalizeUsage, anthropicInputTokens, eventFinishReason, mapFinishReason, toOpenAIFinishReason,

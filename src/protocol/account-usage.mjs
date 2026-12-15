@@ -8,7 +8,7 @@
 // 单端点失败不拦整账号(与 CLI 的 errors 数组同款,部分数据照常展示)。
 import { CFG } from '../config.mjs';
 import { log } from '../log.mjs';
-import { CC_VERSION } from './upstream.mjs';
+import { getClientVersion, apiUrl } from './upstream.mjs';
 import { slugifyProjectPath, DEVICE_PROFILE } from './fingerprint.mjs';
 import { listUpstreamKeys, getUpstreamKeyById, renameUpstreamKey, getPinnedUpstreamKeyId, setPinnedUpstreamKeyId } from '../store/keys.mjs';
 import { syncFromWindowLimits, syncFromCredits, getWindowState, clearWindowBlock } from './window-state.mjs';
@@ -43,12 +43,13 @@ async function usageGet(path, params, apiKey) {
   const qs = params
     ? '?' + new URLSearchParams(Object.entries(params).filter(([, v]) => v != null)).toString()
     : '';
-  const res = await fetch(`${CFG.apiBase}${path}${qs}`, {
+  const res = await fetch(apiUrl(`${path}${qs}`), {
     headers: {
       'Authorization': `Bearer ${apiKey}`,
       'User-Agent': 'cli',
       'x-cli-environment': 'production',
-      'x-command-code-version': CC_VERSION,
+      'x-cli-surface': 'cli',
+      'x-command-code-version': getClientVersion(),
       'x-project-slug': slugifyProjectPath(DEVICE_PROFILE.projectDir),
     },
     // /alpha 计费四件套走的是上游业务后端而非边缘缓存,上游繁忙时实测 TTFB 15s+
@@ -66,19 +67,19 @@ async function fetchAccountUsage(apiKey) {
 
   // 先 whoami 拿 orgId —— 团队账号后续三个接口都要带;个人账号为 null
   let whoami = null;
-  try { whoami = await usageGet('/alpha/whoami', { limits: '1' }, apiKey); }
+  try { whoami = await usageGet('/whoami', { limits: '1' }, apiKey); }
   catch (e) { errors.push(`whoami: ${e.message}`); }
   const orgId = whoami?.org?.id ?? null;
 
   const [creditsBody, subsBody] = await Promise.all([
-    usageGet('/alpha/billing/credits', { orgId }, apiKey).catch(e => { errors.push(`credits: ${e.message}`); return null; }),
-    usageGet('/alpha/billing/subscriptions', { orgId }, apiKey).catch(e => { errors.push(`subscriptions: ${e.message}`); return null; }),
+    usageGet('/billing/credits', { orgId }, apiKey).catch(e => { errors.push(`credits: ${e.message}`); return null; }),
+    usageGet('/billing/subscriptions', { orgId }, apiKey).catch(e => { errors.push(`subscriptions: ${e.message}`); return null; }),
   ]);
 
   // 期账累计:since = 订阅当期开始(订阅接口失败时缺 since,上游回落自身默认口径)
   const since = subsBody?.data?.currentPeriodStart ?? null;
   let summary = null;
-  try { summary = await usageGet('/alpha/usage/summary', { orgId, since }, apiKey); }
+  try { summary = await usageGet('/usage/summary', { orgId, since }, apiKey); }
   catch (e) { errors.push(`summary: ${e.message}`); }
 
   const sub = subsBody?.data ?? null;

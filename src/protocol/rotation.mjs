@@ -18,7 +18,7 @@
 // 只在确属耗尽时才值得);每把密钥独立设备指纹/会话的既有设计保证了轮转后的形态自洽。
 // 已入库的直通 user_* 与 config 兜底同样参与轮转,未入库凭据保持直通。
 import { ensureInitialized } from './init.mjs';
-import { forwardToCC } from './upstream.mjs';
+import { forwardToCC, mapCcError } from './upstream.mjs';
 import { resolveUpstreamKey } from '../auth.mjs';
 import { setUpstreamKeyStatus, findUpstreamKeyByApiKey, listUpstreamKeys } from '../store/keys.mjs';
 import { classifyExhaustion, markWindowBlocked } from './window-state.mjs';
@@ -48,6 +48,11 @@ export async function forwardWithRotation(auth, headers, ccBody, signal, promptC
     // code=BAD_REQUEST),不认这一形态就永远不轮转(classifyExhaustion 只认信用措辞的 400)。
     let ex = null;
     if (response.status === 401) {
+      // 版本限制影响整个客户端，切换账号无法解决。
+      const body = await response.clone().text().catch(() => '');
+      if (mapCcError(401, body).code === 'unsupported_client_version') {
+        return { response, auth: current };
+      }
       // key 失效/被吊销:换下一把才有意义,留在链上只会让每笔请求都白撞一次 401。
       // 1 小时后放行重探(上限频率的有界浪费);期间用量刷新/探活成功即提前回链。
       ex = { kind: 'invalid', until: Date.now() + 60 * 60_000, persist: false };

@@ -3,7 +3,7 @@
 // refreshModels 供管理界面「一键刷新」:逐把启用的上游密钥试探,成功即更新动态缓存。
 import { CFG } from '../config.mjs';
 import { log } from '../log.mjs';
-import { CC_VERSION } from './upstream.mjs';
+import { getClientVersion } from './upstream.mjs';
 import { listUpstreamKeys, getUpstreamKeyById } from '../store/keys.mjs';
 
 // 由 scripts/gen-models.mjs 从 command-code@1.88.5 包内
@@ -123,8 +123,10 @@ async function fetchModels(apiKey) {
     const response = await fetch(`${CFG.apiBase}/provider/v1/models`, {
       headers: {
         'Authorization': `Bearer ${apiKey}`,
+        'User-Agent': 'cli',
         'x-cli-environment': 'production',
-        'x-command-code-version': CC_VERSION,
+        'x-cli-surface': 'cli',
+        'x-command-code-version': getClientVersion(),
       },
       signal: AbortSignal.timeout(10000),
     });
@@ -165,8 +167,10 @@ async function refreshModels() {
         const response = await fetch(`${CFG.apiBase}/provider/v1/models`, {
           headers: {
             'Authorization': `Bearer ${full.api_key}`,
+            'User-Agent': 'cli',
             'x-cli-environment': 'production',
-            'x-command-code-version': CC_VERSION,
+            'x-cli-surface': 'cli',
+            'x-command-code-version': getClientVersion(),
           },
           signal: AbortSignal.timeout(10000),
         });
