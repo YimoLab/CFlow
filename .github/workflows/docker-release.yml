@@ -4,18 +4,25 @@ on:
   push:
     tags: ['v*']
   workflow_dispatch:
+    inputs:
+      image_tag:
+        description: '额外推送的镜像 tag（默认 0.1.0；留空则只推送 latest）'
+        required: false
+        default: '0.1.0'
+        type: string
 
 # 原生 runner 矩阵构建(无 QEMU,快一个数量级):amd64 用 ubuntu-latest,
 # arm64 用 ubuntu-24.04-arm(公开仓库免费)。各平台按 digest 推送,merge 阶段
 # 组装多架构 manifest。GHCR 用内置 GITHUB_TOKEN,Docker Hub 用仓库 secrets
 # (DOCKERHUB_USERNAME / DOCKERHUB_TOKEN,未配置时自动跳过只推 GHCR)。
+# 手动触发时可额外指定镜像 tag(默认 0.1.0)；推送 v* 标签时自动生成版本号(去 v) + latest。
 permissions:
   contents: read
   packages: write
 
 env:
-  GHCR_IMAGE: ghcr.io/learningdog1/commandcodego-manager
-  DH_IMAGE: docker.io/cashewchickengazgazgood/commandcodego-manager
+  GHCR_IMAGE: ghcr.io/yimolab/commandcodego-manager-re
+  DH_IMAGE: docker.io/casualness/commandcodego-manager-re
 
 jobs:
   build:
@@ -118,11 +125,20 @@ jobs:
             echo "$DH_TOKEN" | docker login -u "$DH_USER" --password-stdin
           fi
 
-      # tag 规则:v* 标签 → 版本号(去 v)+ latest;手动触发 → latest
+      # tag 规则:v* 标签 → 版本号(去 v)+ latest;手动触发 → latest + inputs.image_tag
       - name: Create manifest lists and push
         working-directory: /tmp/digests
+        env:
+          INPUT_IMAGE_TAG: ${{ inputs.image_tag }}
         run: |
           tags="latest"
+          if [ -n "$INPUT_IMAGE_TAG" ] && ! printf '%s' "$INPUT_IMAGE_TAG" | grep -Eq '^[0-9A-Za-z_][0-9A-Za-z._-]*$'; then
+            echo "invalid image tag: $INPUT_IMAGE_TAG" >&2
+            exit 1
+          fi
+          if [ -n "$INPUT_IMAGE_TAG" ]; then
+            tags="$tags $INPUT_IMAGE_TAG"
+          fi
           case "$GITHUB_REF" in
             refs/tags/v*) tags="$tags ${GITHUB_REF_NAME#v}" ;;
           esac

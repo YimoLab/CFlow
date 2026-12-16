@@ -1,10 +1,10 @@
 services:
   ccp:
-    # 默认拉 Docker Hub 现成镜像(CI 构建,linux/amd64 + arm64,公开直拉)
-    image: cashewchickengazgazgood/commandcodego-manager:latest
+    # 默认拉自己的 Docker Hub 镜像(CI 构建,linux/amd64 + arm64,公开直拉)
+    image: docker.io/casualness/commandcodego-manager-re:0.1.0
     # 源码构建(改了代码或不想依赖镜像仓库):注释上面 image 行,启用下面这行
     # build: .
-    # GHCR 同内容镜像:ghcr.io/learningdog1/commandcodego-manager:latest(默认 Private,
+    # GHCR 同内容镜像:ghcr.io/yimolab/commandcodego-manager-re:0.1.0(默认 Private,
     # 匿名拉取需先在 Packages 设置改 Public)
     container_name: commandcodego
     restart: unless-stopped
