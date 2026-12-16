@@ -1,10 +1,10 @@
-/* AuthNexus Design · 作用域副本（由 index.css 的六件套原文拼接并包进 @layer authnexus-scope + @scope）
-   只在 html[data-theme='authnexus'] 时生效，避免改动默认亮/暗主题。
-   与原文的唯一差异：:root / html 选择器改写为 :scope，使令牌挂在作用域根上。
+/* AuthNexus Design · 全站样式副本（由 index.css 的六件套原文拼接并包进 @layer authnexus-scope + @scope）
+   全站唯一设计系统，不再按主题名门控；:root / html 选择器改写为 :scope，使令牌挂在作用域根上。
+   深色模式的 [data-theme="dark"] 选择器统一加了 :scope 前缀，由 html 的 data-theme=light|dark 直接切换。
    来源：web/src/design/css/ 原始资产，未修改。 */
 
 @layer authnexus-scope {
-@scope (html[data-theme='authnexus']) {
+@scope (html) {
 /* ── tokens.css ── */
 /* ==========================================================================
    AuthNexus Design · tokens.css — L1 设计令牌
@@ -129,7 +129,7 @@
   --gutter: clamp(24px, 3.125vw, 32px);
 }
 
-[data-theme="dark"] {
+:scope[data-theme="dark"] {
   color-scheme: dark;
 
   --paper:    #1A1A1A;
@@ -203,12 +203,12 @@
 
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
   :scope { --glass-bg: var(--surface); --glass-panel-bg: var(--surface); --glass-panel-sheen: none; --glass-line: var(--border); }
-  [data-theme="dark"] { --glass-bg: var(--surface); --glass-panel-bg: var(--surface); --glass-panel-sheen: none; --glass-line: var(--border); }
+  :scope[data-theme="dark"] { --glass-bg: var(--surface); --glass-panel-bg: var(--surface); --glass-panel-sheen: none; --glass-line: var(--border); }
 }
 
 @media (prefers-reduced-transparency: reduce) {
   :scope { --glass-bg: var(--surface); --glass-panel-bg: var(--surface); --glass-panel-sheen: none; --glass-line: var(--border); }
-  [data-theme="dark"] { --glass-bg: var(--surface); --glass-panel-bg: var(--surface); --glass-panel-sheen: none; --glass-line: var(--border); }
+  :scope[data-theme="dark"] { --glass-bg: var(--surface); --glass-panel-bg: var(--surface); --glass-panel-sheen: none; --glass-line: var(--border); }
   .anx-topbar, .anx-userbar, .anx-modal, .anx-drawer, .anx-toast, .anx-menu__panel, .anx-sidepop {
     backdrop-filter: none;
     -webkit-backdrop-filter: none;
@@ -249,7 +249,7 @@
   --font-mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
 }
 
-[data-theme="dark"] {
+:scope[data-theme="dark"] {
   /* 品牌绿明暗同值；仅文字色反转 */
   --acid:    #78EA57;
   --on-acid: #1A1A1A;
@@ -499,7 +499,7 @@ code, kbd, samp, pre { font-family: var(--font-mono); }
 /* 品牌绿的交互档跟随基色（#78EA57）：浅色主题往深一档（按下更沉），深色主题往亮一档 */
 .anx-btn--acid:hover { background: #69CC4B; transform: translateY(-1px); }
 .anx-btn--acid:active { background: #58B63F; transform: translateY(0); }
-[data-theme="dark"] .anx-btn--acid:hover { background: #8CF26E; }
+:scope[data-theme="dark"] .anx-btn--acid:hover { background: #8CF26E; }
 
 .anx-btn--ghost { background: var(--surface); border-color: var(--border); color: var(--ink); }
 .anx-btn--ghost:hover { background: var(--paper); border-color: var(--hairline-hover); }
@@ -589,7 +589,7 @@ code, kbd, samp, pre { font-family: var(--font-mono); }
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4 6.5L8 10.5L12 6.5' stroke='%23262626' stroke-width='1.7' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
   background-repeat: no-repeat; background-position: right 13px center; background-size: 16px;
 }
-[data-theme="dark"] .anx-select {
+:scope[data-theme="dark"] .anx-select {
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4 6.5L8 10.5L12 6.5' stroke='%23F5F5F5' stroke-width='1.7' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
 }
 .anx-input::placeholder, .anx-textarea::placeholder { color: var(--muted); }
@@ -686,8 +686,8 @@ th.is-num, td.is-num { text-align: right; font-variant-numeric: tabular-nums; }
 .anx-badge--neutral { background: var(--surface-2);   color: var(--ink);        border-color: var(--border); }
 .anx-badge--outline { background: transparent; border-color: var(--border); color: var(--muted-text); }
 
-[data-theme="dark"] .anx-badge--ok     { border-color: rgba(141, 232, 106, .28); }
-[data-theme="dark"] .anx-badge--warn   { border-color: rgba(232, 180, 74, .28); }
+:scope[data-theme="dark"] .anx-badge--ok     { border-color: rgba(141, 232, 106, .28); }
+:scope[data-theme="dark"] .anx-badge--warn   { border-color: rgba(232, 180, 74, .28); }
 
 .anx-tag {
   display: inline-flex; align-items: center;
@@ -769,9 +769,9 @@ th.is-num, td.is-num { text-align: right; font-variant-numeric: tabular-nums; }
 .anx-alert--plain  { background: var(--paper);       color: var(--ink);        border-color: var(--border); }
 .anx-alert code { font-size: 13px; background: rgba(38, 38, 38, .07); padding: 2px 6px; border-radius: var(--r-xs); }
 
-[data-theme="dark"] .anx-alert code { background: rgba(255, 255, 255, .1); }
-[data-theme="dark"] .anx-alert--ok     { border-color: rgba(141, 232, 106, .24); }
-[data-theme="dark"] .anx-alert--warn   { border-color: rgba(232, 180, 74, .24); }
+:scope[data-theme="dark"] .anx-alert code { background: rgba(255, 255, 255, .1); }
+:scope[data-theme="dark"] .anx-alert--ok     { border-color: rgba(141, 232, 106, .24); }
+:scope[data-theme="dark"] .anx-alert--warn   { border-color: rgba(232, 180, 74, .24); }
 
 
 /* --------------------------------------------------------------------------
@@ -958,7 +958,7 @@ th.is-num, td.is-num { text-align: right; font-variant-numeric: tabular-nums; }
 
 /* 应用标志以官方品牌色着色，深色模式单独取色 */
 .anx-appicon svg { color: var(--app-brand, currentColor); }
-[data-theme="dark"] .anx-appicon svg { color: var(--app-brand-dark, var(--app-brand, currentColor)); }
+:scope[data-theme="dark"] .anx-appicon svg { color: var(--app-brand-dark, var(--app-brand, currentColor)); }
 
 
 /* --------------------------------------------------------------------------
@@ -1059,7 +1059,7 @@ th.is-num, td.is-num { text-align: right; font-variant-numeric: tabular-nums; }
      之前遮罩先糊一层会把透出内容抹平，玻璃反而失去「液态」的层次 */
   animation: fade-in var(--t) var(--ease);
 }
-[data-theme="dark"] .anx-scrim { background: rgba(0, 0, 0, .58); }
+:scope[data-theme="dark"] .anx-scrim { background: rgba(0, 0, 0, .58); }
 @keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
 @keyframes fade-out { from { opacity: 1; } to { opacity: 0; } }
 .anx-scrim.is-closing { animation: fade-out calc(var(--t) * .7) var(--ease) forwards; }
@@ -1334,7 +1334,7 @@ th.is-num, td.is-num { text-align: right; font-variant-numeric: tabular-nums; }
   background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .55), transparent);
   animation: sk-sweep 1.4s ease-in-out infinite;
 }
-[data-theme="dark"] .anx-sk::after {
+:scope[data-theme="dark"] .anx-sk::after {
   background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .08), transparent);
 }
 @keyframes sk-sweep { to { transform: translateX(100%); } }
@@ -1832,7 +1832,7 @@ th.is-num, td.is-num { text-align: right; font-variant-numeric: tabular-nums; }
     background: rgba(38, 38, 38, .32);
     animation: fade-in var(--t) var(--ease);
   }
-  [data-theme="dark"] .anx-shell__side.is-open ~ .anx-shell__scrim { background: rgba(0, 0, 0, .58); }
+  :scope[data-theme="dark"] .anx-shell__side.is-open ~ .anx-shell__scrim { background: rgba(0, 0, 0, .58); }
 
   .anx-topbar { margin: var(--nav-gap) 16px 0; padding: 0 12px; }
   .anx-shell__body { padding: calc(var(--nav-total) + 24px) 16px 80px; }

@@ -2,16 +2,16 @@
 // 全部自实现,零第三方 UI 依赖;设计 token 见 styles.css 的 @theme。
 // echarts 不在此处同步引入:见 echart.tsx(按需注册 + 异步 chunk)。
 import React, { Suspense, lazy, useEffect, useRef, useState } from 'react';
-import { X, Sun, Moon, Palette } from 'lucide-react';
+import { X, Sun, Moon } from 'lucide-react';
 
 /** 图表配置项(宽松类型:页面侧都是字面量对象,无需耦合 echarts 类型)。 */
 export type ChartOption = Record<string, unknown>;
 
-// ── 主题(F1):默认亮色,可切暗色 / 鉴枢主题;持久化 localStorage ──────
-export type Theme = 'light' | 'dark' | 'authnexus';
+// ── 鉴枢主题：明亮 / 暗黑模式切换，持久化 localStorage ──────────
+export type Theme = 'light' | 'dark';
 export function getTheme(): Theme {
   const t = document.documentElement.dataset.theme;
-  return t === 'dark' || t === 'authnexus' ? t : 'light';
+  return t === 'dark' ? 'dark' : 'light';
 }
 export function setTheme(t: Theme) {
   document.documentElement.dataset.theme = t;
@@ -33,16 +33,18 @@ export function themeColor(name: string): string {
   return v || '#888';
 }
 
-/** 主题切换按钮(顶栏用)。 */
+/** 主题切换按钮(顶栏用)：在鉴枢的明亮 / 暗黑模式间切换。 */
 export function ThemeToggle() {
   const [theme, setT] = useTheme();
-  const next: Theme = theme === 'light' ? 'dark' : theme === 'dark' ? 'authnexus' : 'light';
+  const next: Theme = theme === 'dark' ? 'light' : 'dark';
+  const label = next === 'dark' ? '切换到暗黑模式' : '切换到明亮模式';
   return (
     <button
       onClick={() => setT(next)}
-      title={next === 'dark' ? '切换到暗色' : next === 'authnexus' ? '切换到鉴枢主题' : '切换到亮色'}
+      title={label}
+      aria-label={label}
       className="flex h-7 w-7 items-center justify-center rounded-md border border-line bg-panel text-txt2 transition-all duration-150 hover:border-line2 hover:text-txt active:scale-90">
-      {theme === 'dark' ? <Sun size={14} /> : theme === 'authnexus' ? <Palette size={14} /> : <Moon size={14} />}
+      {theme === 'dark' ? <Sun size={14} /> : <Moon size={14} />}
     </button>
   );
 }

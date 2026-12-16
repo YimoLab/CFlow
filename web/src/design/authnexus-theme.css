@@ -1,12 +1,12 @@
 /* ==========================================================================
    AuthNexus（鉴枢）主题 · 项目自有桥接层
    --------------------------------------------------------------------------
-   不修改 authnexus-design 资产：本文件只做「旧 --color-* 语义槽 → 鉴枢令牌」
-   的映射，让现有 Tailwind 类整体呈现鉴枢风格。通过 html[data-theme='authnexus']
-   激活，不影响默认亮色 / 暗色两套主题。
+   不修改 authnexus-design 资产：本文件只做「--color-* 语义槽 → 鉴枢令牌」
+   的映射，让现有 Tailwind 类整体呈现鉴枢风格。全站只保留鉴枢设计系统，
+   html[data-theme='light' | 'dark'] 是它的明亮 / 暗黑两种模式。
    ========================================================================== */
 
-html[data-theme='authnexus'] {
+:root {
   color-scheme: light;
 
   /* 页面语义槽 → 鉴枢令牌（纸白画布 / 墨黑文字 / 1px 描边分层） */
@@ -56,23 +56,23 @@ html[data-theme='authnexus'] {
 }
 
 /* 纸白画布：去掉亮色主题的蓝灰渐变底，回到纯纸白 */
-html[data-theme='authnexus'] body::before {
+body::before {
   background: var(--paper);
 }
 
 /* 卡片：不投影，靠 1px 描边分层（其 hover 也不再抬起） */
-html[data-theme='authnexus'] .card-shadow,
-html[data-theme='authnexus'] .card-shadow:hover {
+.card-shadow,
+.card-shadow:hover {
   box-shadow: none;
 }
 
 /* 品牌渐变 → 鉴枢的墨黑主行动色（酸橙绿只留给 ::selection 的品牌时刻） */
-html[data-theme='authnexus'] .brand-gradient {
+.brand-gradient {
   background-image: none;
   background-color: var(--ink);
 }
 
-html[data-theme='authnexus'] .brand-text-gradient {
+.brand-text-gradient {
   background-image: none;
   background-color: transparent;
   -webkit-background-clip: border-box;
@@ -81,12 +81,12 @@ html[data-theme='authnexus'] .brand-text-gradient {
 }
 
 /* 选中文本、焦点环回到鉴枢的品牌绿 / 焦点绿 */
-html[data-theme='authnexus'] ::selection {
+::selection {
   background: var(--acid);
   color: var(--on-acid);
 }
 
-html[data-theme='authnexus'] :focus-visible {
+:focus-visible {
   outline: 2px solid var(--focus);
   outline-offset: 1px;
 }
@@ -97,13 +97,13 @@ html[data-theme='authnexus'] :focus-visible {
    上一版只换了语义色，没有用这些结构令牌，所以看起来还是旧壳子。
    ========================================================================== */
 
-html[data-theme='authnexus'] body {
+body {
   font-size: 16px;
   line-height: 1.6;
 }
 
 /* 悬浮玻璃圆角侧栏，离视口四边 --nav-gap，宽 --sidebar-w */
-html[data-theme='authnexus'] aside.w-52 {
+aside.w-52 {
   position: fixed;
   top: var(--nav-gap);
   bottom: var(--nav-gap);
@@ -120,7 +120,7 @@ html[data-theme='authnexus'] aside.w-52 {
 }
 
 /* 品牌栏：高 --nav-h，内距 20，底部分隔线 */
-html[data-theme='authnexus'] aside.w-52 > div:first-child {
+aside.w-52 > div:first-child {
   height: var(--nav-h);
   flex: none;
   gap: 12px;
@@ -128,37 +128,37 @@ html[data-theme='authnexus'] aside.w-52 > div:first-child {
   border-bottom: 1px solid var(--border);
 }
 
-html[data-theme='authnexus'] aside.w-52 > div:first-child > .brand-gradient {
+aside.w-52 > div:first-child > .brand-gradient {
   width: 32px;
   height: 32px;
   border-radius: 8px;
   box-shadow: none;
 }
 
-html[data-theme='authnexus'] aside.w-52 > div:first-child > div:last-child > div:first-child {
+aside.w-52 > div:first-child > div:last-child > div:first-child {
   font-size: 16px;
   font-weight: 700;
   line-height: 1.2;
   letter-spacing: -0.022em;
 }
 
-html[data-theme='authnexus'] aside.w-52 > div:first-child > div:last-child > div:last-child {
+aside.w-52 > div:first-child > div:last-child > div:last-child {
   font-size: 12px;
   color: var(--muted-text);
 }
 
 /* 侧导航：padding 16/12/24，组间距 24，组标题 12/600，条目高 40 */
-html[data-theme='authnexus'] aside.w-52 > nav {
+aside.w-52 > nav {
   margin-top: 0;
   gap: 0;
   padding: 16px 12px 24px;
 }
 
-html[data-theme='authnexus'] aside.w-52 > nav > div + div {
+aside.w-52 > nav > div + div {
   margin-top: 24px;
 }
 
-html[data-theme='authnexus'] aside.w-52 > nav > div > div:first-child {
+aside.w-52 > nav > div > div:first-child {
   padding: 0 12px 8px;
   font-size: 12px;
   font-weight: 600;
@@ -166,7 +166,7 @@ html[data-theme='authnexus'] aside.w-52 > nav > div > div:first-child {
   text-transform: none;
 }
 
-html[data-theme='authnexus'] aside.w-52 > nav a {
+aside.w-52 > nav a {
   height: 40px;
   gap: 12px;
   margin-bottom: 2px;
@@ -178,24 +178,24 @@ html[data-theme='authnexus'] aside.w-52 > nav a {
   transition: background-color var(--t) var(--ease), color var(--t) var(--ease);
 }
 
-html[data-theme='authnexus'] aside.w-52 > nav a[aria-current='page'] {
+aside.w-52 > nav a[aria-current='page'] {
   background: var(--acid);
   color: var(--on-acid);
   font-weight: 600;
 }
 
 /* 旧主题的左侧竖条在鉴枢里不要：用整块 acid 底色标当前项 */
-html[data-theme='authnexus'] aside.w-52 > nav a[aria-current='page'] > span {
+aside.w-52 > nav a[aria-current='page'] > span.brand-gradient {
   display: none;
 }
 
 /* 主区让出悬浮侧栏 + 两侧 --gutter 的位置 */
-html[data-theme='authnexus'] aside.w-52 + div {
+aside.w-52 + div {
   padding-left: calc(var(--sidebar-w) + var(--gutter) * 2);
 }
 
 /* 顶栏：悬浮玻璃胶囊，高 --nav-h，圆角 --glass-radius */
-html[data-theme='authnexus'] aside.w-52 + div > header {
+aside.w-52 + div > header {
   position: sticky;
   top: var(--nav-gap);
   z-index: 30;
@@ -211,28 +211,28 @@ html[data-theme='authnexus'] aside.w-52 + div > header {
 }
 
 /* 主体：留白 --gutter，容器最大 --container 1360，页头 28/15 与 32 底距 */
-html[data-theme='authnexus'] aside.w-52 + div > main {
+aside.w-52 + div > main {
   padding: 32px var(--gutter) 96px;
 }
 
-html[data-theme='authnexus'] main > div.max-w-6xl {
+main > div.max-w-6xl {
   max-width: var(--container);
 }
 
-html[data-theme='authnexus'] main > div.max-w-6xl > div:first-child {
+main > div.max-w-6xl > div:first-child {
   margin-bottom: 32px;
   padding-bottom: 0;
   border-bottom: 0;
 }
 
-html[data-theme='authnexus'] main > div.max-w-6xl > div:first-child > h1 {
+main > div.max-w-6xl > div:first-child > h1 {
   font-size: 28px;
   font-weight: 700;
   line-height: 1.2;
   letter-spacing: -0.028em;
 }
 
-html[data-theme='authnexus'] main > div.max-w-6xl > div:first-child > p {
+main > div.max-w-6xl > div:first-child > p {
   margin-top: 8px;
   font-size: 15px;
   line-height: 1.6;
@@ -240,13 +240,13 @@ html[data-theme='authnexus'] main > div.max-w-6xl > div:first-child > p {
 }
 
 /* 卡片 hover 不再抬起（鉴枢静态克制，无位移） */
-html[data-theme='authnexus'] .card-shadow:hover {
+.card-shadow:hover {
   transform: none;
   translate: none;
 }
 
 /* StatCard 的六色渐变图标 → 鉴枢的 surface-2 方牌（品牌绿只留给品牌时刻） */
-html[data-theme='authnexus'] .bg-gradient-to-br {
+.bg-gradient-to-br {
   background-image: none;
   background-color: var(--surface-2);
   color: var(--ink);
@@ -255,7 +255,7 @@ html[data-theme='authnexus'] .bg-gradient-to-br {
 }
 
 /* 控件参数：默认按钮 40 高（18 内距），输入 44 高（14 内距） */
-html[data-theme='authnexus'] button.h-9 {
+button.h-9 {
   height: 40px;
   padding-left: 18px;
   padding-right: 18px;
@@ -264,11 +264,40 @@ html[data-theme='authnexus'] button.h-9 {
   font-weight: 600;
 }
 
-html[data-theme='authnexus'] input.h-9,
-html[data-theme='authnexus'] select.h-9 {
+input.h-9,
+select.h-9 {
   height: 44px;
   padding-left: 14px;
   padding-right: 14px;
   border-radius: var(--r);
   font-size: 15px;
+}
+
+/* 侧栏折叠态：主区让位同步收窄，图标列居中，标题文字隐藏 */
+aside.w-52[data-collapsed='true'] {
+  width: 72px;
+}
+
+aside.w-52[data-collapsed='true'] + div {
+  padding-left: calc(72px + var(--gutter) * 2);
+}
+
+aside.w-52[data-collapsed='true'] > div:first-child {
+  padding: 0;
+  justify-content: center;
+}
+
+aside.w-52[data-collapsed='true'] > nav {
+  padding-left: 8px;
+  padding-right: 8px;
+}
+
+aside.w-52[data-collapsed='true'] > nav a {
+  justify-content: center;
+  gap: 0;
+  padding: 0;
+}
+
+aside.w-52 + div {
+  transition: padding-left var(--t) var(--ease);
 }

@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 import { NavLink, useLocation, useNavigate, useOutlet } from 'react-router-dom';
 import {
   Terminal, LayoutDashboard, ScrollText, BarChart3, Boxes, KeyRound, Fingerprint, Settings, Users, ArrowUpCircle, X,
+  PanelLeftClose, PanelLeftOpen,
 } from 'lucide-react';
 import { fetchOverview, setAdminToken, type ApiError, type Overview } from '../api';
 import { desktop, type DesktopUpdateState } from '../desktop';
@@ -164,6 +165,17 @@ export function AppShell() {
   const location = useLocation();
   const meta = PAGE_META.slice().reverse().find(m => location.pathname === m.match || location.pathname.startsWith(m.match + '/'))
     ?? PAGE_META[0];
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(() => {
+    try { return localStorage.getItem('ccp-sidebar-collapsed') === '1'; } catch { return false; }
+  });
+  const sidebarGroup = NAV_GROUPS.find(g => g.items.some(i => i.label === meta.title))?.title ?? '';
+  const toggleSidebar = () => {
+    setSidebarCollapsed(v => {
+      const next = !v;
+      try { localStorage.setItem('ccp-sidebar-collapsed', next ? '1' : '0'); } catch { /* 私密模式等 */ }
+      return next;
+    });
+  };
 
   useEffect(() => {
     let alive = true;
@@ -189,12 +201,17 @@ export function AppShell() {
   return (
     <div className="flex h-full">
       {/* ── 侧栏 ── */}
-      <aside className="flex w-52 shrink-0 flex-col border-r border-line bg-panel">
-        <div className="flex items-center gap-3 px-4 py-5">
+      <aside
+        id="app-sidebar"
+        data-collapsed={sidebarCollapsed ? 'true' : 'false'}
+        style={sidebarCollapsed ? { width: 72 } : undefined}
+        className="flex w-52 shrink-0 flex-col border-r border-line bg-panel transition-[width] duration-200"
+      >
+        <div className={`flex items-center py-5 ${sidebarCollapsed ? 'justify-center px-0' : 'gap-3 px-4'}`}>
           <div className="brand-gradient flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-white shadow-md">
             <Terminal size={20} strokeWidth={2.4} />
           </div>
-          <div>
+          <div className={sidebarCollapsed ? 'hidden' : undefined}>
             <div className="text-[15px] font-extrabold leading-tight tracking-wide text-txt">CC Proxy</div>
             <div className="text-[10px] leading-tight text-txt3">CommandCode 订阅反代</div>
           </div>
@@ -203,17 +220,18 @@ export function AppShell() {
         <nav className="mt-1 flex flex-1 flex-col gap-4 px-2">
           {NAV_GROUPS.map(group => (
             <div key={group.title}>
-              <div className="px-3 pb-1.5 pt-1 text-[10px] font-semibold uppercase tracking-wider text-txt3">{group.title}</div>
+              <div className={sidebarCollapsed ? 'hidden' : 'px-3 pb-1.5 pt-1 text-[10px] font-semibold uppercase tracking-wider text-txt3'}>{group.title}</div>
               <div className="flex flex-col gap-0.5">
                 {group.items.map(({ to, label, icon: Icon, end }) => (
-                  <NavLink key={to} to={to} end={end}
+                  <NavLink key={to} to={to} end={end} title={sidebarCollapsed ? label : undefined}
+                    aria-label={sidebarCollapsed ? label : undefined}
                     className={({ isActive }) =>
-                      `relative flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm transition-all duration-150 active:scale-[0.98] ${
+                      `relative flex items-center ${sidebarCollapsed ? 'justify-center px-0' : 'gap-2.5 px-3'} rounded-lg py-2 text-sm transition-all duration-150 active:scale-[0.98] ${
                         isActive ? 'bg-accent-dim font-semibold text-accent' : 'text-txt2 hover:bg-panel2 hover:text-txt'}`}>
                     {({ isActive }) => (<>
                       {isActive && <span className="brand-gradient absolute left-0 top-1/2 h-5 w-[3px] -translate-y-1/2 rounded-full" />}
                       <Icon size={16} strokeWidth={2} />
-                      {label}
+                      <span className={sidebarCollapsed ? 'sr-only' : undefined}>{label}</span>
                     </>)}
                   </NavLink>
                 ))}
@@ -223,7 +241,7 @@ export function AppShell() {
         </nav>
 
         {/* 底部状态块:填充侧栏并常驻关键信息 */}
-        <div className="border-t border-line px-3.5 py-3">
+        <div className={`border-t border-line px-3.5 py-3${sidebarCollapsed ? ' hidden' : ''}`}>
           <div className="rounded-lg bg-panel2 px-3 py-2.5 text-xs">
             <div className="flex items-center gap-1.5">
               <span className={`h-2 w-2 shrink-0 rounded-full ${ov ? (ov.degraded ? 'bg-warn' : 'bg-ok') : 'bg-txt3'}`} />
@@ -255,18 +273,39 @@ export function AppShell() {
         {/* 顶栏状态条:整条可拖动窗口(H2),交互控件 no-drag */}
         <header
           style={{ WebkitAppRegion: 'drag' } as React.CSSProperties}
-          className="flex h-12 shrink-0 select-none items-center justify-end gap-4 border-b border-line bg-panel/60 px-5 text-xs text-txt2 backdrop-blur"
+          className="flex h-12 shrink-0 select-none items-center justify-between gap-4 border-b border-line bg-panel/60 px-5 text-xs text-txt2 backdrop-blur"
         >
-          <span className="flex items-center gap-1.5">
-            <span className={`h-2 w-2 rounded-full ${ov ? (ov.degraded ? 'bg-warn' : 'bg-ok') : 'bg-txt3'}`} />
-            <span className="whitespace-nowrap">{ov ? (ov.degraded ? '存储降级' : '运行中') : '连接中…'}</span>
-          </span>
-          <span className="tnum whitespace-nowrap">在途 {ov?.inflight ?? 0}</span>
-          <span className="tnum whitespace-nowrap">运行 {ov ? fmtUptime(ov.uptimeSec) : '…'}</span>
-          <span className="hidden min-w-0 truncate tnum text-txt3 lg:inline">{ov?.apiBase ?? ''}</span>
-          <span style={{ WebkitAppRegion: 'no-drag' } as React.CSSProperties}>
-            <ThemeToggle />
-          </span>
+          <div className="flex min-w-0 items-center gap-2.5">
+            <button
+              type="button"
+              onClick={toggleSidebar}
+              aria-label={sidebarCollapsed ? '展开侧边栏' : '收起侧边栏'}
+              title={sidebarCollapsed ? '展开侧边栏' : '收起侧边栏'}
+              aria-expanded={!sidebarCollapsed}
+              aria-controls="app-sidebar"
+              style={{ WebkitAppRegion: 'no-drag' } as React.CSSProperties}
+              className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-line bg-panel text-txt2 transition-all duration-150 hover:border-line2 hover:text-txt active:scale-90"
+            >
+              {sidebarCollapsed ? <PanelLeftOpen size={14} /> : <PanelLeftClose size={14} />}
+            </button>
+            <nav aria-label="面包屑" className="flex min-w-0 items-center gap-1.5 whitespace-nowrap text-xs text-txt3">
+              <span>{sidebarGroup}</span>
+              <span aria-hidden="true">/</span>
+              <span className="font-medium text-txt">{meta.title}</span>
+            </nav>
+          </div>
+          <div className="flex items-center gap-4">
+            <span className="flex items-center gap-1.5">
+              <span className={`h-2 w-2 rounded-full ${ov ? (ov.degraded ? 'bg-warn' : 'bg-ok') : 'bg-txt3'}`} />
+              <span className="whitespace-nowrap">{ov ? (ov.degraded ? '存储降级' : '运行中') : '连接中…'}</span>
+            </span>
+            <span className="tnum whitespace-nowrap">在途 {ov?.inflight ?? 0}</span>
+            <span className="tnum whitespace-nowrap">运行 {ov ? fmtUptime(ov.uptimeSec) : '…'}</span>
+            <span className="hidden min-w-0 truncate tnum text-txt3 lg:inline">{ov?.apiBase ?? ''}</span>
+            <span style={{ WebkitAppRegion: 'no-drag' } as React.CSSProperties}>
+              <ThemeToggle />
+            </span>
+          </div>
         </header>
 
         {desktop && <UpdateBanner />}
