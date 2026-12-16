@@ -1,0 +1,274 @@
+/* ==========================================================================
+   AuthNexus（鉴枢）主题 · 项目自有桥接层
+   --------------------------------------------------------------------------
+   不修改 authnexus-design 资产：本文件只做「旧 --color-* 语义槽 → 鉴枢令牌」
+   的映射，让现有 Tailwind 类整体呈现鉴枢风格。通过 html[data-theme='authnexus']
+   激活，不影响默认亮色 / 暗色两套主题。
+   ========================================================================== */
+
+html[data-theme='authnexus'] {
+  color-scheme: light;
+
+  /* 页面语义槽 → 鉴枢令牌（纸白画布 / 墨黑文字 / 1px 描边分层） */
+  --color-bg: var(--paper);
+  --color-panel: var(--bone);
+  --color-panel2: var(--surface-2);
+  --color-line: var(--hairline);
+  --color-line2: var(--hairline-hover);
+  --color-txt: var(--ink);
+  --color-txt2: var(--muted-text);
+  --color-txt3: var(--muted);
+  --color-accent: var(--link-text);
+  --color-accent2: var(--link);
+  --color-accent-fg: var(--on-dark);
+  --color-accent-dim: color-mix(in srgb, var(--link) 10%, transparent);
+  --color-brand2: var(--link);
+  --color-violet: var(--link);
+  --color-cyan2: var(--link);
+  --color-rose: var(--danger);
+  --color-ok: var(--ok);
+  --color-warn: var(--warn);
+  --color-err: var(--danger);
+  --color-black: var(--ink);
+  --color-white: var(--on-dark);
+
+  /* 鉴枢字体族（自托管 Albert Sans / IBM Plex Mono） */
+  --font-sans: "Albert Sans", "PingFang SC", "HarmonyOS Sans SC", "Source Han Sans SC", "Microsoft YaHei", system-ui, -apple-system, "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+
+  /* 8px 圆角体系：克制的圆角，靠 1px 描边分层 */
+  --radius-xs: 4px;
+  --radius-sm: var(--r-xs);
+  --radius-md: var(--r-xs);
+  --radius-lg: var(--r);
+  --radius-xl: var(--r);
+  --radius-2xl: var(--r);
+  --radius-3xl: var(--r);
+
+  /* 默认无投影，只有浮层才用 --shadow-pop */
+  --shadow-2xs: 0 0 0 0 transparent;
+  --shadow-xs: 0 0 0 0 transparent;
+  --shadow-sm: 0 0 0 0 transparent;
+  --shadow-md: 0 0 0 0 transparent;
+  --shadow-lg: 0 0 0 0 transparent;
+  --shadow-xl: var(--shadow-pop);
+  --shadow-2xl: var(--shadow-pop);
+}
+
+/* 纸白画布：去掉亮色主题的蓝灰渐变底，回到纯纸白 */
+html[data-theme='authnexus'] body::before {
+  background: var(--paper);
+}
+
+/* 卡片：不投影，靠 1px 描边分层（其 hover 也不再抬起） */
+html[data-theme='authnexus'] .card-shadow,
+html[data-theme='authnexus'] .card-shadow:hover {
+  box-shadow: none;
+}
+
+/* 品牌渐变 → 鉴枢的墨黑主行动色（酸橙绿只留给 ::selection 的品牌时刻） */
+html[data-theme='authnexus'] .brand-gradient {
+  background-image: none;
+  background-color: var(--ink);
+}
+
+html[data-theme='authnexus'] .brand-text-gradient {
+  background-image: none;
+  background-color: transparent;
+  -webkit-background-clip: border-box;
+  background-clip: border-box;
+  color: var(--ink);
+}
+
+/* 选中文本、焦点环回到鉴枢的品牌绿 / 焦点绿 */
+html[data-theme='authnexus'] ::selection {
+  background: var(--acid);
+  color: var(--on-acid);
+}
+
+html[data-theme='authnexus'] :focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 1px;
+}
+
+/* ==========================================================================
+   结构参数：把鉴枢 shell 的尺寸体系真正接到现有 DOM 上
+   （--sidebar-w 264 / --nav-h 64 / --nav-gap 12 / --gutter / --container 1360）
+   上一版只换了语义色，没有用这些结构令牌，所以看起来还是旧壳子。
+   ========================================================================== */
+
+html[data-theme='authnexus'] body {
+  font-size: 16px;
+  line-height: 1.6;
+}
+
+/* 悬浮玻璃圆角侧栏，离视口四边 --nav-gap，宽 --sidebar-w */
+html[data-theme='authnexus'] aside.w-52 {
+  position: fixed;
+  top: var(--nav-gap);
+  bottom: var(--nav-gap);
+  left: var(--gutter);
+  z-index: 40;
+  width: var(--sidebar-w);
+  border: 1px solid var(--glass-line);
+  border-radius: var(--glass-radius);
+  background: var(--glass-bg);
+  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate)) brightness(var(--glass-brightness));
+  backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate)) brightness(var(--glass-brightness));
+  box-shadow: var(--glass-shadow);
+  overflow: hidden;
+}
+
+/* 品牌栏：高 --nav-h，内距 20，底部分隔线 */
+html[data-theme='authnexus'] aside.w-52 > div:first-child {
+  height: var(--nav-h);
+  flex: none;
+  gap: 12px;
+  padding: 0 20px;
+  border-bottom: 1px solid var(--border);
+}
+
+html[data-theme='authnexus'] aside.w-52 > div:first-child > .brand-gradient {
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  box-shadow: none;
+}
+
+html[data-theme='authnexus'] aside.w-52 > div:first-child > div:last-child > div:first-child {
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.022em;
+}
+
+html[data-theme='authnexus'] aside.w-52 > div:first-child > div:last-child > div:last-child {
+  font-size: 12px;
+  color: var(--muted-text);
+}
+
+/* 侧导航：padding 16/12/24，组间距 24，组标题 12/600，条目高 40 */
+html[data-theme='authnexus'] aside.w-52 > nav {
+  margin-top: 0;
+  gap: 0;
+  padding: 16px 12px 24px;
+}
+
+html[data-theme='authnexus'] aside.w-52 > nav > div + div {
+  margin-top: 24px;
+}
+
+html[data-theme='authnexus'] aside.w-52 > nav > div > div:first-child {
+  padding: 0 12px 8px;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: none;
+}
+
+html[data-theme='authnexus'] aside.w-52 > nav a {
+  height: 40px;
+  gap: 12px;
+  margin-bottom: 2px;
+  padding: 0 12px;
+  border-radius: var(--r);
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--ink);
+  transition: background-color var(--t) var(--ease), color var(--t) var(--ease);
+}
+
+html[data-theme='authnexus'] aside.w-52 > nav a[aria-current='page'] {
+  background: var(--acid);
+  color: var(--on-acid);
+  font-weight: 600;
+}
+
+/* 旧主题的左侧竖条在鉴枢里不要：用整块 acid 底色标当前项 */
+html[data-theme='authnexus'] aside.w-52 > nav a[aria-current='page'] > span {
+  display: none;
+}
+
+/* 主区让出悬浮侧栏 + 两侧 --gutter 的位置 */
+html[data-theme='authnexus'] aside.w-52 + div {
+  padding-left: calc(var(--sidebar-w) + var(--gutter) * 2);
+}
+
+/* 顶栏：悬浮玻璃胶囊，高 --nav-h，圆角 --glass-radius */
+html[data-theme='authnexus'] aside.w-52 + div > header {
+  position: sticky;
+  top: var(--nav-gap);
+  z-index: 30;
+  height: var(--nav-h);
+  margin: var(--nav-gap) var(--gutter) 0 0;
+  padding: 0 16px;
+  border: 1px solid var(--glass-line);
+  border-radius: var(--glass-radius);
+  background: var(--glass-bg);
+  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate)) brightness(var(--glass-brightness));
+  backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate)) brightness(var(--glass-brightness));
+  box-shadow: var(--glass-shadow);
+}
+
+/* 主体：留白 --gutter，容器最大 --container 1360，页头 28/15 与 32 底距 */
+html[data-theme='authnexus'] aside.w-52 + div > main {
+  padding: 32px var(--gutter) 96px;
+}
+
+html[data-theme='authnexus'] main > div.max-w-6xl {
+  max-width: var(--container);
+}
+
+html[data-theme='authnexus'] main > div.max-w-6xl > div:first-child {
+  margin-bottom: 32px;
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+
+html[data-theme='authnexus'] main > div.max-w-6xl > div:first-child > h1 {
+  font-size: 28px;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.028em;
+}
+
+html[data-theme='authnexus'] main > div.max-w-6xl > div:first-child > p {
+  margin-top: 8px;
+  font-size: 15px;
+  line-height: 1.6;
+  color: var(--muted-text);
+}
+
+/* 卡片 hover 不再抬起（鉴枢静态克制，无位移） */
+html[data-theme='authnexus'] .card-shadow:hover {
+  transform: none;
+  translate: none;
+}
+
+/* StatCard 的六色渐变图标 → 鉴枢的 surface-2 方牌（品牌绿只留给品牌时刻） */
+html[data-theme='authnexus'] .bg-gradient-to-br {
+  background-image: none;
+  background-color: var(--surface-2);
+  color: var(--ink);
+  border: 1px solid var(--border);
+  box-shadow: none;
+}
+
+/* 控件参数：默认按钮 40 高（18 内距），输入 44 高（14 内距） */
+html[data-theme='authnexus'] button.h-9 {
+  height: 40px;
+  padding-left: 18px;
+  padding-right: 18px;
+  border-radius: var(--r);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+html[data-theme='authnexus'] input.h-9,
+html[data-theme='authnexus'] select.h-9 {
+  height: 44px;
+  padding-left: 14px;
+  padding-right: 14px;
+  border-radius: var(--r);
+  font-size: 15px;
+}

@@ -2,15 +2,16 @@
 // 全部自实现,零第三方 UI 依赖;设计 token 见 styles.css 的 @theme。
 // echarts 不在此处同步引入:见 echart.tsx(按需注册 + 异步 chunk)。
 import React, { Suspense, lazy, useEffect, useRef, useState } from 'react';
-import { X, Sun, Moon } from 'lucide-react';
+import { X, Sun, Moon, Palette } from 'lucide-react';
 
 /** 图表配置项(宽松类型:页面侧都是字面量对象,无需耦合 echarts 类型)。 */
 export type ChartOption = Record<string, unknown>;
 
-// ── 主题(F1):默认亮色,可切暗色;持久化 localStorage ──────
-export type Theme = 'light' | 'dark';
+// ── 主题(F1):默认亮色,可切暗色 / 鉴枢主题;持久化 localStorage ──────
+export type Theme = 'light' | 'dark' | 'authnexus';
 export function getTheme(): Theme {
-  return (document.documentElement.dataset.theme as Theme) === 'dark' ? 'dark' : 'light';
+  const t = document.documentElement.dataset.theme;
+  return t === 'dark' || t === 'authnexus' ? t : 'light';
 }
 export function setTheme(t: Theme) {
   document.documentElement.dataset.theme = t;
@@ -35,13 +36,13 @@ export function themeColor(name: string): string {
 /** 主题切换按钮(顶栏用)。 */
 export function ThemeToggle() {
   const [theme, setT] = useTheme();
-  const next = theme === 'dark' ? 'light' : 'dark';
+  const next: Theme = theme === 'light' ? 'dark' : theme === 'dark' ? 'authnexus' : 'light';
   return (
     <button
       onClick={() => setT(next)}
-      title={next === 'dark' ? '切换到暗色' : '切换到亮色'}
+      title={next === 'dark' ? '切换到暗色' : next === 'authnexus' ? '切换到鉴枢主题' : '切换到亮色'}
       className="flex h-7 w-7 items-center justify-center rounded-md border border-line bg-panel text-txt2 transition-all duration-150 hover:border-line2 hover:text-txt active:scale-90">
-      {theme === 'dark' ? <Sun size={14} /> : <Moon size={14} />}
+      {theme === 'dark' ? <Sun size={14} /> : theme === 'authnexus' ? <Palette size={14} /> : <Moon size={14} />}
     </button>
   );
 }
@@ -332,7 +333,7 @@ export function echartsBase() {
   const dark = getTheme() === 'dark';
   return {
     backgroundColor: 'transparent',
-    textStyle: { color: themeColor('--color-txt2'), fontFamily: 'JetBrains Mono Variable, ui-monospace, monospace' },
+    textStyle: { color: themeColor('--color-txt2'), fontFamily: themeColor('--font-mono') },
     grid: { top: 36, right: 16, bottom: 28, left: 52 },
     tooltip: {
       backgroundColor: themeColor('--color-panel'),

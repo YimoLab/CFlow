@@ -405,3 +405,10 @@ key 填 `sk-ccp-*` 客户端密钥(或上游 `user_*`,直通模式默认开启)�
 
 MIT(本项目)。协议层派生自 [MAXeaglet/commandcode-proxy](https://github.com/MAXeaglet/commandcode-proxy)(MIT),
 vendored 基线 `9bdfafc`,详见 [NOTICE](./NOTICE) 与 [LICENSE](./LICENSE)。
+
+## 界面设计系统
+
+Web 管理界面内置第三套「鉴枢」主题(可选 light / dark / authnexus)。设计系统资产副本位于
+`web/src/design/`，主题桥接层为 `web/src/design/authnexus-theme.css`。
+
+Design system: authnexus-design v0.1.0（复制于 2026-11-13）
