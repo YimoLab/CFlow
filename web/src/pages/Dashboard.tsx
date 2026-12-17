@@ -37,6 +37,7 @@ export function Dashboard() {
   const [logsFailed, setLogsFailed] = useState(false);
   const [overviewFailed, setOverviewFailed] = useState(false);
   const [recentPage, setRecentPage] = useState(1);
+  const [recentLoading, setRecentLoading] = useState(false);
 
   // 请求完成事件触发刷新;断线时 5s 轮询兜底,恢复连接/回到页面时补拉。
   // 合并短时间内的事件且串行查询,避免旧响应覆盖新数据或高流量下无限发请求。
@@ -45,6 +46,8 @@ export function Dashboard() {
     let running = false;
     let dirty = false;
     let pending: ReturnType<typeof setTimeout> | undefined;
+    setRecentLoading(true);
+    setLogsFailed(false);
     const refresh = async () => {
       if (!alive) return;
       if (running) { dirty = true; return; }
@@ -59,6 +62,7 @@ export function Dashboard() {
         setRows(logs.value.rows); setLogsTotal(logs.value.total); setLogsFailed(false);
         setRecentPage(p => Math.min(p, Math.max(1, Math.ceil(logs.value.total / 10))));
       } else setLogsFailed(true);
+      setRecentLoading(false);
       running = false;
       if (dirty) { dirty = false; schedule(); }
     };
@@ -197,29 +201,39 @@ export function Dashboard() {
           ) : rows.length === 0 ? (
             <EmptyState title="暂无请求" hint="代理请求完成后会自动出现在这里。" />
           ) : (
-            <>
-              <Table>
-                <thead>
-                  <tr>
-                    <Th>时间</Th><Th>端点</Th><Th>模型</Th><Th>账号</Th><Th>状态</Th><Th>耗时</Th><Th className="text-right">tokens</Th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {rows.map(r => (
-                    <tr key={r.id} className="transition-colors hover:bg-panel2/60">
-                      <Td className="tnum whitespace-nowrap text-xs text-txt2">{fmtTime(r.ts)}</Td>
-                      <Td className="font-mono text-xs">{r.endpoint || '—'}</Td>
-                      <Td className="max-w-36 truncate text-xs">{r.model ?? '—'}</Td>
-                      <Td className="max-w-32 truncate text-xs text-txt2">{r.upstream_name ?? (r.upstream_key_id != null ? `#${r.upstream_key_id}` : '—')}</Td>
-                      <Td className="whitespace-nowrap"><StatusBadge code={r.status_code} /></Td>
-                      <Td className="tnum text-xs">{fmtMs(r.duration_ms)}</Td>
-                      <Td className="tnum text-right text-xs">{fmtK((r.input_tokens ?? 0) + (r.output_tokens ?? 0))}</Td>
+            <div className="relative" aria-busy={recentLoading}>
+              {recentLoading && (
+                <div className="absolute inset-0 z-10 flex items-center justify-center rounded-b-xl bg-panel/70" role="status" aria-live="polite">
+                  <span className="flex items-center gap-2 rounded-lg border border-line bg-panel px-4 py-2 text-sm text-txt2 shadow-sm">
+                    <span className="anx-btn__spinner" />
+                    加载最近请求…
+                  </span>
+                </div>
+              )}
+              <div className={recentLoading ? 'pointer-events-none opacity-50 transition-opacity' : 'transition-opacity'}>
+                <Table>
+                  <thead>
+                    <tr>
+                      <Th>时间</Th><Th>端点</Th><Th>模型</Th><Th>账号</Th><Th>状态</Th><Th>耗时</Th><Th className="text-right">tokens</Th>
                     </tr>
-                  ))}
-                </tbody>
-              </Table>
-              <Pagination page={recentPage} total={logsTotal} pageSize={10} onChange={setRecentPage} />
-            </>
+                  </thead>
+                  <tbody>
+                    {rows.map(r => (
+                      <tr key={r.id} className="transition-colors hover:bg-panel2/60">
+                        <Td className="tnum whitespace-nowrap text-xs text-txt2">{fmtTime(r.ts)}</Td>
+                        <Td className="font-mono text-xs">{r.endpoint || '—'}</Td>
+                        <Td className="max-w-36 truncate text-xs">{r.model ?? '—'}</Td>
+                        <Td className="max-w-32 truncate text-xs text-txt2">{r.upstream_name ?? (r.upstream_key_id != null ? `#${r.upstream_key_id}` : '—')}</Td>
+                        <Td className="whitespace-nowrap"><StatusBadge code={r.status_code} /></Td>
+                        <Td className="tnum text-xs">{fmtMs(r.duration_ms)}</Td>
+                        <Td className="tnum text-right text-xs">{fmtK((r.input_tokens ?? 0) + (r.output_tokens ?? 0))}</Td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </Table>
+                <Pagination page={recentPage} total={logsTotal} pageSize={10} onChange={setRecentPage} />
+              </div>
+            </div>
           )}
         </Card>
 

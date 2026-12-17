@@ -55,9 +55,13 @@
   --shadow-2xl: var(--shadow-pop);
 }
 
-/* 纸白画布：去掉亮色主题的蓝灰渐变底，回到纯纸白 */
+/* 液态玻璃的透底：纸白画布上叠一层很轻的酸橙氛围光（设计系统官网同款用法），
+   让玻璃表面的 backdrop-filter 有可折射的颜色层次，而不是一片纯白。 */
 body::before {
-  background: var(--paper);
+  background:
+    radial-gradient(660px 380px at 30% -80px, color-mix(in srgb, var(--acid) 24%, transparent), transparent 70%),
+    radial-gradient(520px 320px at 100% 0%, color-mix(in srgb, var(--link) 10%, transparent), transparent 70%),
+    var(--paper);
 }
 
 /* 卡片：不投影，靠 1px 描边分层（其 hover 也不再抬起） */
@@ -98,6 +102,8 @@ body::before {
    ========================================================================== */
 
 body {
+  /* 让 body::before 的氛围光透上来（body 自己的底色会盖住 z-index:-1 的伪元素） */
+  background-color: transparent;
   font-size: 16px;
   line-height: 1.6;
 }
@@ -210,9 +216,11 @@ aside.w-52 + div > header {
   box-shadow: var(--glass-shadow);
 }
 
-/* 主体：留白 --gutter，容器最大 --container 1360，页头 28/15 与 32 底距 */
+/* 主体：留白 --gutter，容器最大 --container 1360，页头 28/15 与 32 底距。
+   上移钻到悬浮顶栏下方，滚动时从玻璃背后穿过（设计系统 shell 的 --nav-total 机制）。 */
 aside.w-52 + div > main {
-  padding: 32px var(--gutter) 96px;
+  margin-top: calc(-1 * var(--nav-total));
+  padding: calc(var(--nav-total) + 32px) var(--gutter) 96px;
 }
 
 main > div.max-w-6xl {

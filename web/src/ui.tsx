@@ -3,7 +3,7 @@
 // echarts 不在此处同步引入:见 echart.tsx(按需注册 + 异步 chunk)。
 import React, { Suspense, lazy, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { X, Sun, Moon, Check, ChevronDown, ChevronLeft, ChevronRight } from 'lucide-react';
+import { X, Sun, Moon, Check, ChevronDown, ChevronLeft, ChevronRight, CircleAlert, CircleCheck, Info as InfoIcon } from 'lucide-react';
 
 /** 图表配置项(宽松类型:页面侧都是字面量对象,无需耦合 echarts 类型)。 */
 export type ChartOption = Record<string, unknown>;
@@ -429,33 +429,51 @@ export function Dialog({ open, title, onClose, children, footer, width = 'max-w-
   );
 }
 
-// ── Toast ──────────────────────────────────────────────────
-type ToastItem = { id: number; kind: 'ok' | 'err' | 'info'; text: string };
+// ── Toast（鉴枢通知样式）────────────────────────────────────
+type ToastTone = 'ok' | 'danger' | 'info';
+type ToastItem = { id: number; tone: ToastTone; title: string; text?: string; closing: boolean };
 let toastSeq = 0;
 const toastListeners = new Set<(items: ToastItem[]) => void>();
 let toastItems: ToastItem[] = [];
 function emitToasts() { toastListeners.forEach(f => f([...toastItems])); }
-export function toast(kind: ToastItem['kind'], text: string) {
-  const item = { id: ++toastSeq, kind, text };
+export function dismissToast(id: number) {
+  const item = toastItems.find(t => t.id === id);
+  if (!item || item.closing) return;
+  toastItems = toastItems.map(t => t.id === id ? { ...t, closing: true } : t);
+  emitToasts();
+  setTimeout(() => { toastItems = toastItems.filter(t => t.id !== id); emitToasts(); }, 170);
+}
+export function toast(kind: 'ok' | 'err' | 'info', text: string): () => void {
+  const item: ToastItem = { id: ++toastSeq, tone: kind === 'err' ? 'danger' : kind, title: text, closing: false };
   toastItems = [...toastItems, item];
   emitToasts();
-  setTimeout(() => { toastItems = toastItems.filter(t => t.id !== item.id); emitToasts(); }, 3500);
+  setTimeout(() => dismissToast(item.id), 4600);
+  return () => dismissToast(item.id);
 }
 export function ToastHost() {
   const [items, setItems] = useState<ToastItem[]>([]);
   useEffect(() => {
     toastListeners.add(setItems);
+    setItems([...toastItems]);
     return () => { toastListeners.delete(setItems); };
   }, []);
-  return (
-    <div className="pointer-events-none fixed bottom-5 right-5 z-[100] flex flex-col gap-2">
+  const layer = document.getElementById('toast-layer');
+  if (!layer) return null;
+  return createPortal(
+    <>
       {items.map(t => (
-        <div key={t.id} className={`anim-up pointer-events-auto rounded-lg border px-4 py-2.5 text-sm shadow-xl backdrop-blur ${
-          t.kind === 'ok' ? 'border-ok/30 bg-panel text-ok' : t.kind === 'err' ? 'border-err/30 bg-panel text-err' : 'border-line2 bg-panel text-txt'}`}>
-          {t.text}
+        <div key={t.id} className={`anx-toast anx-toast--${t.tone}${t.closing ? ' is-closing' : ''}`}
+          role={t.tone === 'danger' ? 'alert' : 'status'}>
+          <span className="anx-toast__icon">{t.tone === 'ok' ? <CircleCheck size={17} /> : t.tone === 'danger' ? <CircleAlert size={17} /> : <InfoIcon size={17} />}</span>
+          <div className="anx-toast__body">
+            <p className="anx-toast__title">{t.title}</p>
+            {t.text && <p className="anx-toast__text">{t.text}</p>}
+          </div>
+          <button type="button" className="anx-toast__close" aria-label="关闭通知" onClick={() => dismissToast(t.id)}><X size={14} /></button>
         </div>
       ))}
-    </div>
+    </>,
+    layer,
   );
 }
 
