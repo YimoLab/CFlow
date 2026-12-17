@@ -1,7 +1,7 @@
 // 派生自 MAXeaglet/commandcode-proxy(MIT,基线 9bdfafc)的单文件 proxy.mjs —— 纯移动拆分,实现与原注释逐字保留。
 // 唯一适配:consecutiveTimeouts → timeoutStats.consecutive(见 src/protocol/upstream.mjs)。
 import { randomUUID } from 'crypto';
-import { resolveUpstreamKey, authErrorMessage } from '../auth.mjs';
+import { resolveUpstreamKey, authErrorMessage, authErrorType, authErrorCode } from '../auth.mjs';
 import { buildCcRequest, unsupportedResponseFormatError } from '../protocol/envelope.mjs';
 import { readBody } from '../http/body.mjs';
 import { waitDrain } from '../http/drain.mjs';
@@ -214,11 +214,13 @@ async function handleChatCompletions(req, res) {
   const auth = await resolveUpstreamKey(req.headers);
   req.ccpAuth = auth; // 请求上下文(遥测读取 mode/clientKeyName/upstreamKeyId)
   if (!auth) {
-    sendJSON(res, 401, { error: { message: 'Missing API key. Send in Authorization: Bearer <key> or x-api-key header', type: 'auth_error' } });
+    t.errorType = authErrorType(auth);
+    sendJSON(res, 401, { error: { message: 'Missing API key. Send in Authorization: Bearer <key> or x-api-key header', type: 'auth_error', code: authErrorCode(auth) } });
     return;
   }
   if (auth.error) {
-    sendJSON(res, auth.status ?? 401, { error: { message: authErrorMessage(auth.error), type: auth.status === 429 ? 'rate_limit_error' : 'auth_error' } });
+    t.errorType = authErrorType(auth);
+    sendJSON(res, auth.status ?? 401, { error: { message: authErrorMessage(auth.error), type: auth.status === 429 ? 'rate_limit_error' : 'auth_error', code: authErrorCode(auth) } });
     return;
   }
   const apiKey = auth.apiKey;

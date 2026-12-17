@@ -1,7 +1,7 @@
 // 派生自 MAXeaglet/commandcode-proxy(MIT,基线 9bdfafc)的单文件 proxy.mjs —— 纯移动拆分,实现与原注释逐字保留。
 // 唯一适配:consecutiveTimeouts → timeoutStats.consecutive(见 src/protocol/upstream.mjs)。
 import { randomUUID } from 'crypto';
-import { resolveUpstreamKey, authErrorMessage } from '../auth.mjs';
+import { resolveUpstreamKey, authErrorMessage, authErrorType, authErrorCode } from '../auth.mjs';
 import { handleChatCompletions } from './chat.mjs';
 import { buildCcRequest, unsupportedResponseFormatError } from '../protocol/envelope.mjs';
 import { readBody } from '../http/body.mjs';
@@ -229,8 +229,8 @@ function buildResponsesObject(responseId, model, created, fullText, thinkingText
   };
 }
 
-function sendResponsesError(res, status, type, message, retryAfter, param) {
-  const body = { error: { message, type, code: null, param: param ?? null } };
+function sendResponsesError(res, status, type, message, retryAfter, param, code = null) {
+  const body = { error: { message, type, code: code ?? null, param: param ?? null } };
   if (retryAfter !== undefined) body.retry_after = retryAfter;
   sendJSON(res, status, body);
 }
@@ -472,12 +472,14 @@ async function handleResponses(req, res) {
   const auth = await resolveUpstreamKey(req.headers);
   req.ccpAuth = auth; // 请求上下文(遥测读取 mode/clientKeyName/upstreamKeyId)
   if (!auth) {
+    t.errorType = authErrorType(auth);
     sendResponsesError(res, 401, 'authentication_error',
-      'Missing API key. Send in Authorization: Bearer <key> or x-api-key header');
+      'Missing API key. Send in Authorization: Bearer <key> or x-api-key header', undefined, undefined, authErrorCode(auth));
     return;
   }
   if (auth.error) {
-    sendResponsesError(res, auth.status ?? 401, auth.status === 429 ? 'rate_limit_error' : 'authentication_error', authErrorMessage(auth.error));
+    t.errorType = authErrorType(auth);
+    sendResponsesError(res, auth.status ?? 401, auth.status === 429 ? 'rate_limit_error' : 'authentication_error', authErrorMessage(auth.error), undefined, undefined, authErrorCode(auth));
     return;
   }
   const apiKey = auth.apiKey;

@@ -81,9 +81,26 @@ test('telemetry:401(无凭据)也记录,无 usage', async () => {
     const row = db.prepare("SELECT * FROM requests WHERE status_code = 401").get();
     db.close();
     assert.ok(row);
-    assert.equal(row.error_type, 'http_401');
+    assert.equal(row.error_type, 'http_401 · missing_api_key');
     assert.equal(row.input_tokens, 0);
     assert.equal(row.output_tokens, 0);
+  } finally { await s.close(); }
+});
+
+test('telemetry:本地鉴权 401 的 error_type 带细分原因(无效客户端 key)', async () => {
+  const s = await setup();
+  try {
+    const r = await s.proxy.post('/v1/chat/completions',
+      { model: 'm', messages: [{ role: 'user', content: 'hi' }] },
+      { Authorization: 'Bearer sk-ccp-not-a-real-key' });
+    assert.equal(r.status, 401);
+    const json = await r.json();
+    assert.equal(json.error.code, 'invalid_client_key');
+    await sleep(400);
+    const db = openDb(s.proxy);
+    const row = db.prepare("SELECT * FROM requests WHERE status_code = 401").get();
+    db.close();
+    assert.equal(row.error_type, 'http_401 · invalid_client_key');
   } finally { await s.close(); }
 });
 

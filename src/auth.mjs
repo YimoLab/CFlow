@@ -38,6 +38,17 @@ export function authErrorMessage(error) {
   return AUTH_ERRORS[error] ?? 'Authentication failed';
 }
 
+/** 本地鉴权失败的细分归类：请求日志 error_type 用，别再只落一个 http_401。 */
+export function authErrorType(auth) {
+  if (!auth) return 'http_401 · missing_api_key';
+  return `http_${auth.status ?? 401} · ${auth.error}`;
+}
+
+/** 本地鉴权失败的机器可读 code，给响应体补充更具体的错误信息。 */
+export function authErrorCode(auth) {
+  return auth ? auth.error : 'missing_api_key';
+}
+
 /**
  * 选择未受限的启用账号。优先级:管理界面固定(「切到此账号」)> 密钥绑定 > 列表顺序。
  * 固定是偏好不是硬性:固定账号不可用(停用/耗尽/窗口受限/轮转已试过)时按后续
