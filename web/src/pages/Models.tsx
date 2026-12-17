@@ -73,7 +73,7 @@ const ModelRow = memo(function ModelRow({ m, u }: {
         <div className="flex items-center gap-1.5">
           <span className={`truncate font-mono text-xs ${used ? 'text-txt' : 'text-txt2'}`}>{m.id}</span>
           {m.plan && (
-            <span className={`shrink-0 rounded px-1 py-px text-[9px] ${m.plan === 'go' ? 'bg-accent-dim text-accent' : 'bg-line text-txt3'}`}>
+            <span className={`anx-badge h-4 px-1.5 text-[9px] leading-none ${m.plan === 'go' ? 'anx-badge--brand' : 'anx-badge--outline'}`}>
               {PLAN_LABEL[m.plan] ?? m.plan}
             </span>
           )}
@@ -292,12 +292,9 @@ export function Models() {
                     open ? 'border-b border-line bg-panel2/40' : 'hover:bg-panel2/60'}`}>
                   <span className="flex min-w-0 items-center gap-2">
                     <span className="truncate text-sm font-semibold text-txt">{g.vendor}</span>
-                    <Badge kind="accent">{g.items.length} 个模型</Badge>
+                    <Badge>{g.items.length} 个模型</Badge>
                     {g.cost > 0 && (
-                      <span className="tnum shrink-0 rounded border border-violet/25 bg-violet/10 px-1.5 py-0.5 text-[11px] font-semibold text-violet"
-                        title="该组近 30 天参考成本合计">
-                        {fmtUsd(g.cost)}
-                      </span>
+                      <Badge kind="warn"><span className="tnum" title="该组近 30 天参考成本合计">{fmtUsd(g.cost)}</span></Badge>
                     )}
                   </span>
                   <ChevronDown size={15} className={`shrink-0 text-txt3 transition-transform duration-300 ${open ? 'rotate-180 text-accent' : ''}`} />

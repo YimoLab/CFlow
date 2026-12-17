@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Repeat, Terminal } from 'lucide-react';
 import { ApiError, api, batchImportUpstreamKeys, fetchClientKeys, fetchUpstreamKeys, type ClientKey, type UpstreamKey } from '../api';
 import {
-  Badge, Button, Card, CardHeader, Dialog, EmptyState, Field, Input, Loading, Select,
+  Badge, Button, Card, CardHeader, Dialog, EmptyState, Field, Input, Loading, SelectMenu,
   Table, Tabs, Td, Th, copyText, inputCls, toast, fmtAgo, fmtTime,
 } from '../ui';
 
@@ -452,10 +452,9 @@ function ClientPanel({ rows, ups, reload }: {
           <Field label="绑定上游密钥" hint={activeUps.length === 0
             ? '暂无已启用的上游密钥,请先添加并启用'
             : '「账号用量」页固定了承接账号时以固定为准;否则绑定优先,额度耗尽时自动切换其他已启用的上游密钥'}>
-            <Select value={upstreamId} onChange={e => setUpstreamId(e.target.value)} disabled={activeUps.length === 0}>
-              {activeUps.length === 0 && <option value="">无可用上游</option>}
-              {activeUps.map(k => <option key={k.id} value={String(k.id)}>{k.name}</option>)}
-            </Select>
+            <SelectMenu value={upstreamId} onChange={setUpstreamId} disabled={activeUps.length === 0}
+              placeholder="无可用上游"
+              options={activeUps.map(k => ({ value: String(k.id), label: k.name }))} />
           </Field>
           <div className="flex justify-end gap-2 pt-1">
             <Button type="button" onClick={() => setAddOpen(false)}>取消</Button>

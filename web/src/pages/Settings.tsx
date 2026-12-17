@@ -5,10 +5,11 @@ import { fetchSettings, putSettings, type Settings } from '../api';
 import { desktop } from '../desktop';
 import { UpdateCard } from '../components/UpdateCard';
 import {
-  Badge, Button, Card, CardBody, CardHeader, Dialog, Field, Input, Loading, Select, toast,
+  Badge, Button, Card, CardBody, CardHeader, Dialog, Field, Input, Loading, SelectMenu, toast,
 } from '../ui';
 
 const LOG_LEVELS = ['debug', 'info', 'warn', 'error'];
+const LOG_LEVEL_OPTIONS = LOG_LEVELS.map(l => ({ value: l, label: l }));
 const ENV_KNOBS = [
   'CC_MAX_BODY_MB',
   'CC_MAX_INFLIGHT',
@@ -244,9 +245,7 @@ export function Settings() {
           <CardHeader title="日志与保留" extra={<span className="text-xs text-txt3">重启后生效</span>} />
           <CardBody className="grid gap-4 p-4 sm:grid-cols-2">
             <Field label="日志级别">
-              <Select value={form.logLevel} onChange={e => set('logLevel', e.target.value)}>
-                {LOG_LEVELS.map(l => <option key={l} value={l}>{l}</option>)}
-              </Select>
+              <SelectMenu value={form.logLevel} onChange={v => set('logLevel', v)} options={LOG_LEVEL_OPTIONS} />
             </Field>
             <Field label="日志文件" hint="留空则仅输出到控制台">
               <Input value={form.logFile} onChange={e => set('logFile', e.target.value)}

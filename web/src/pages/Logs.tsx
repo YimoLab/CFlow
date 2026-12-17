@@ -2,11 +2,12 @@
 import { Fragment, memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { fetchClientKeys, fetchLogs, tokenQuery, type ClientKey, type RequestRow } from '../api';
 import {
-  Badge, Button, Card, CardHeader, EmptyState, Loading, Pagination, Select,
+  Badge, Button, Card, CardHeader, EmptyState, Loading, Pagination, SelectMenu,
   Table, Td, Th, toast, fmtInt, fmtK, fmtMs, fmtTime,
 } from '../ui';
 
 const ENDPOINTS = ['/v1/chat/completions', '/v1/messages', '/v1/responses', '/v1/models'];
+const ENDPOINT_OPTIONS = [{ value: '', label: '全部端点' }, ...ENDPOINTS.map(ep => ({ value: ep, label: ep }))];
 const STATUS_OPTIONS = [
   { value: '', label: '全部状态' },
   { value: '2xx', label: '2xx 成功' },
@@ -150,6 +151,10 @@ export function Logs() {
     }
     return out;
   }, [keys]);
+  const keyFilterOptions = useMemo(() => [
+    { value: '', label: '全部 Key' },
+    ...keyOptions.map(k => ({ value: String(k.id), label: k.label })),
+  ], [keyOptions]);
 
   const matchFilter = useCallback((r: RequestRow) =>
     (!endpoint || r.endpoint === endpoint) && statusMatch(r) &&
@@ -264,21 +269,13 @@ export function Logs() {
       {/* ── 过滤栏 + 实时开关 ── */}
       <div className="flex flex-wrap items-center gap-3">
         <div className="w-48">
-          <Select value={endpoint} onChange={e => { setEndpoint(e.target.value); setPage(1); }}>
-            <option value="">全部端点</option>
-            {ENDPOINTS.map(ep => <option key={ep} value={ep}>{ep}</option>)}
-          </Select>
+          <SelectMenu value={endpoint} onChange={v => { setEndpoint(v); setPage(1); }} options={ENDPOINT_OPTIONS} />
         </div>
         <div className="w-44">
-          <Select value={status} onChange={e => { setStatus(e.target.value); setPage(1); }}>
-            {STATUS_OPTIONS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
-          </Select>
+          <SelectMenu value={status} onChange={v => { setStatus(v); setPage(1); }} options={STATUS_OPTIONS} />
         </div>
         <div className="w-48">
-          <Select value={keyId} onChange={e => { setKeyId(e.target.value); setPage(1); }}>
-            <option value="">全部 Key</option>
-            {keyOptions.map(k => <option key={k.id} value={String(k.id)}>{k.label}</option>)}
-          </Select>
+          <SelectMenu value={keyId} onChange={v => { setKeyId(v); setPage(1); }} options={keyFilterOptions} />
         </div>
         <Button size="md" onClick={clearFilters} disabled={!endpoint && !status && !keyId}>清空过滤</Button>
         <div className="ml-auto flex items-center gap-2">

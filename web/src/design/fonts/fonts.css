@@ -8,6 +8,10 @@
    引入顺序：fonts.css 最先（字体定义），随后 tokens → brand → base → components → motion。
    ========================================================================== */
 
+/* 全局层级顺序：让 Tailwind 的 utilities 仍能覆盖鉴枢组件类，而鉴枢层压过
+   Preflight。未声明时，先出现的 authnexus-scope 会排到最低层。 */
+@layer properties, theme, base, od-layout, components, authnexus-scope, utilities;
+
 /* Albert Sans · 400 700 · latin — 可变字体（一份文件覆盖该区间，wght 轴由浏览器插值） */
 @font-face {
   font-family: 'Albert Sans';

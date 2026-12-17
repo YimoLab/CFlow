@@ -86,8 +86,8 @@ export function Dashboard() {
   const chartOption = useMemo(() => {
     if (!ov) return null;
     const C = {
-      accent: themeColor('--color-accent'), brand2: themeColor('--color-brand2'),
-      violet: themeColor('--color-violet'),
+      accent: themeColor('--ink'), brand2: themeColor('--muted-text'),
+      violet: themeColor('--muted'),
       txt2: themeColor('--color-txt2'), txt3: themeColor('--color-txt3'),
       line: themeColor('--color-line'), line2: themeColor('--color-line2'),
     };

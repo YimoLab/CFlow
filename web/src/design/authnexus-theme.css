@@ -273,6 +273,17 @@ select.h-9 {
   font-size: 15px;
 }
 
+/* 带前置图标的搜索框：让出图标位（覆盖上一段的 14px 内距，避免文字压到图标上） */
+input.h-9.pl-8 {
+  padding-left: var(--sp-8);
+}
+
+/* 分段开关：@layer 内的 scope 副本压不过 Tailwind Preflight 的 button{color:inherit} */
+.anx-segmented__opt { color: var(--muted-text); }
+.anx-segmented__opt:hover { color: var(--ink); }
+.anx-segmented:not(.is-ready) .anx-segmented__opt[aria-pressed='true'] { color: var(--ink); }
+.anx-segmented.is-ready .anx-segmented__opt[aria-pressed='true'] { color: var(--on-dark); }
+
 /* 侧栏折叠态：主区让位同步收窄，图标列居中，标题文字隐藏 */
 aside.w-52[data-collapsed='true'] {
   width: 72px;

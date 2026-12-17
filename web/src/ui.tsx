@@ -1,8 +1,9 @@
 // 组件基件库(Step 3.1):Button/Card/Table/Badge/Dialog/Input/Tabs/Toast/空态/骨架屏/EChart。
 // 全部自实现,零第三方 UI 依赖;设计 token 见 styles.css 的 @theme。
 // echarts 不在此处同步引入:见 echart.tsx(按需注册 + 异步 chunk)。
-import React, { Suspense, lazy, useEffect, useRef, useState } from 'react';
-import { X, Sun, Moon } from 'lucide-react';
+import React, { Suspense, lazy, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { X, Sun, Moon, Check, ChevronDown, ChevronLeft, ChevronRight } from 'lucide-react';
 
 /** 图表配置项(宽松类型:页面侧都是字面量对象,无需耦合 echarts 类型)。 */
 export type ChartOption = Record<string, unknown>;
@@ -92,9 +93,9 @@ export function CardBody({ className = '', children }: { className?: string; chi
 // ── 统计卡(H 视觉升级:六色系渐变 icon、大数字、hover 浮起)──
 const STAT_TONES: Record<string, { grad: string; num: string }> = {
   // 同色系深浅渐变(单色 500→600):统一克制,避免跨色打架
-  brand:  { grad: 'from-teal-500 to-teal-600',      num: 'text-accent' },
-  sky:    { grad: 'from-sky-500 to-sky-600',         num: 'text-brand2' },
-  violet: { grad: 'from-violet-500 to-violet-600',   num: 'text-violet' },
+  brand:  { grad: 'from-teal-500 to-teal-600',      num: 'text-txt' },
+  sky:    { grad: 'from-sky-500 to-sky-600',         num: 'text-txt' },
+  violet: { grad: 'from-violet-500 to-violet-600',   num: 'text-txt' },
   rose:   { grad: 'from-rose-400 to-rose-500',       num: 'text-rose' },
   amber:  { grad: 'from-amber-400 to-amber-500',     num: 'text-warn' },
   ok:     { grad: 'from-emerald-500 to-emerald-600', num: 'text-ok' },
@@ -131,13 +132,13 @@ export function StatCard({ label, value, unit, icon, tone = 'brand', status, sub
 // ── Badge ──────────────────────────────────────────────────
 export function Badge({ kind = 'default', children }: { kind?: 'default' | 'ok' | 'warn' | 'err' | 'accent'; children: React.ReactNode }) {
   const kinds = {
-    default: 'bg-panel2 text-txt2 border-line2',
-    ok: 'bg-ok/10 text-ok border-ok/25',
-    warn: 'bg-warn/10 text-warn border-warn/25',
-    err: 'bg-err/10 text-err border-err/25',
-    accent: 'bg-accent-dim text-accent border-accent/25',
+    default: 'anx-badge--neutral',
+    ok: 'anx-badge--ok',
+    warn: 'anx-badge--warn',
+    err: 'anx-badge--danger',
+    accent: 'anx-badge--brand',
   };
-  return <span className={`inline-flex items-center gap-1 rounded border px-1.5 py-0.5 text-xs font-medium ${kinds[kind]}`}>{children}</span>;
+  return <span className={`anx-badge ${kinds[kind]}`}>{children}</span>;
 }
 
 // ── Table ─────────────────────────────────────────────────
@@ -174,26 +175,19 @@ export function Pagination({ page, total, pageSize, onChange, unit = '条' }: {
   const totalPages = Math.max(1, Math.ceil(total / pageSize));
   if (totalPages <= 1) return null;
   const nums = pageWindow(page, totalPages);
-  const btn = (label: React.ReactNode, target: number, disabled: boolean, key: string) => (
-    <button key={key} onClick={() => !disabled && onChange(target)} disabled={disabled}
-      className={`flex h-7 min-w-7 items-center justify-center rounded-md px-2 text-xs transition-all duration-150 active:scale-95 disabled:cursor-not-allowed disabled:opacity-35 ${
-        disabled ? 'text-txt3' : 'text-txt2 hover:bg-panel2 hover:text-txt'}`}>
-      {label}
-    </button>
-  );
   return (
-    <div className="flex items-center justify-between gap-3 border-t border-line px-4 py-2.5">
-      <span className="tnum text-xs text-txt3">共 {fmtInt(total)} {unit} · 第 {page} / {totalPages} 页</span>
-      <div className="flex items-center gap-0.5">
-        {btn('‹', page - 1, page <= 1, 'prev')}
+    <div className="anx-pager">
+      <span className="anx-pager__total">共 {fmtInt(total)} {unit} · 第 {page} / {totalPages} 页</span>
+      <div className="anx-pager__nav">
+        <button type="button" className="anx-pager__btn" aria-label="上一页" disabled={page <= 1}
+          onClick={() => onChange(page - 1)}><ChevronLeft size={15} /></button>
         {nums.map(n => n === '…l' || n === '…r'
-          ? <span key={n} className="px-1 text-xs text-txt3">…</span>
-          : <button key={n} onClick={() => onChange(n)}
-              className={`h-7 min-w-7 rounded-md px-2 text-xs transition-all duration-150 active:scale-95 ${
-                n === page ? 'bg-accent-dim font-semibold text-accent' : 'text-txt2 hover:bg-panel2 hover:text-txt'}`}>
-              {n}
-            </button>)}
-        {btn('›', page + 1, page >= totalPages, 'next')}
+          ? <span key={n} className="anx-pager__gap">…</span>
+          : <button key={n} type="button" aria-current={n === page ? 'page' : undefined}
+              className={`anx-pager__btn anx-pager__btn--num${n === page ? ' is-current' : ''}`}
+              onClick={() => onChange(n)}>{n}</button>)}
+        <button type="button" className="anx-pager__btn" aria-label="下一页" disabled={page >= totalPages}
+          onClick={() => onChange(page + 1)}><ChevronRight size={15} /></button>
       </div>
     </div>
   );
@@ -204,8 +198,153 @@ export const inputCls = 'h-9 w-full rounded-md border border-line bg-bg px-3 tex
 export function Input(props: React.InputHTMLAttributes<HTMLInputElement>) {
   return <input {...props} className={`${inputCls} ${props.className ?? ''}`} />;
 }
-export function Select(props: React.SelectHTMLAttributes<HTMLSelectElement>) {
-  return <select {...props} className={`${inputCls} ${props.className ?? ''}`} />;
+
+export type SelectOption = { value: string; label: React.ReactNode };
+
+/** 鉴枢 SelectMenu：自绘 listbox（Teleport 到 body + fixed 定位），替代原生 select。 */
+export function SelectMenu({ value, onChange, options, placeholder = '', disabled = false, className = '', ariaLabel }: {
+  value: string; onChange: (value: string) => void; options: SelectOption[];
+  placeholder?: string; disabled?: boolean; className?: string; ariaLabel?: string;
+}) {
+  const ctrlId = useId();
+  const listId = `${ctrlId}_list`;
+  const [open, setOpen] = useState(false);
+  const [placed, setPlaced] = useState(false);
+  const [up, setUp] = useState(false);
+  const [active, setActive] = useState(0);
+  const [pos, setPos] = useState({ left: 0, top: 0, w: 0 });
+  const btnRef = useRef<HTMLButtonElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
+
+  const selectedIndex = options.findIndex(o => o.value === value);
+  const selectedLabel = selectedIndex >= 0 ? options[selectedIndex].label : '';
+  const optId = (i: number) => `${ctrlId}_opt_${i}`;
+
+  const place = () => {
+    const btn = btnRef.current, panel = panelRef.current;
+    if (!btn || !panel) return;
+    const r = btn.getBoundingClientRect();
+    panel.style.minWidth = Math.round(r.width) + 'px';
+    const pw = panel.offsetWidth, ph = panel.offsetHeight;
+    const left = Math.max(8, Math.min(r.left, window.innerWidth - pw - 8));
+    let top = r.bottom + 6, upwards = false;
+    if (top + ph > window.innerHeight - 8 && r.top - 6 - ph >= 8) { top = r.top - 6 - ph; upwards = true; }
+    else if (top + ph > window.innerHeight - 8) top = Math.max(8, window.innerHeight - ph - 8);
+    setPos({ left: Math.round(left), top: Math.round(top), w: Math.round(r.width) });
+    setUp(upwards);
+  };
+
+  const ensureVisible = () => {
+    const panel = panelRef.current;
+    if (!panel) return;
+    const el = panel.querySelector<HTMLElement>('.anx-fsel__opt.is-active');
+    if (!el) return;
+    const top = el.offsetTop, bottom = top + el.offsetHeight;
+    if (top < panel.scrollTop) panel.scrollTop = Math.max(0, top - 6);
+    else if (bottom > panel.scrollTop + panel.clientHeight) panel.scrollTop = bottom - panel.clientHeight + 6;
+  };
+
+  const openPanel = () => {
+    if (disabled || !options.length) return;
+    setActive(Math.max(0, selectedIndex));
+    setPlaced(false);
+    setOpen(true);
+  };
+  const close = (backToButton = false) => {
+    if (!open) return;
+    setOpen(false);
+    setPlaced(false);
+    if (backToButton) btnRef.current?.focus();
+  };
+  const choose = (o: SelectOption) => {
+    if (o.value !== value) onChange(o.value);
+    close();
+    btnRef.current?.focus();
+  };
+  const move = (delta: number) => {
+    const n = options.length;
+    if (!n) return;
+    setActive(a => (a + delta + n) % n);
+  };
+
+  const onButtonKeydown = (e: React.KeyboardEvent<HTMLButtonElement>) => {
+    if (disabled) return;
+    if (!open) {
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp' || e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault(); openPanel();
+      }
+      return;
+    }
+    switch (e.key) {
+      case 'ArrowDown': e.preventDefault(); move(1); break;
+      case 'ArrowUp': e.preventDefault(); move(-1); break;
+      case 'Home': e.preventDefault(); setActive(0); break;
+      case 'End': e.preventDefault(); setActive(options.length - 1); break;
+      case 'Enter':
+      case ' ': e.preventDefault(); if (options[active]) choose(options[active]); break;
+      case 'Escape': e.preventDefault(); close(true); break;
+      case 'Tab': close(); break;
+    }
+  };
+
+  useLayoutEffect(() => {
+    if (!open) return;
+    place();
+    setPlaced(true);
+  }, [open, options.length]);
+
+  useEffect(() => {
+    if (!open) return;
+    const onDocPointer = (e: PointerEvent) => {
+      const t = e.target as Node;
+      if (btnRef.current?.contains(t) || panelRef.current?.contains(t)) return;
+      close();
+    };
+    const onDocKey = (e: KeyboardEvent) => { if (e.key === 'Escape') close(true); };
+    const onWinScroll = () => place();
+    const onWinResize = () => place();
+    document.addEventListener('pointerdown', onDocPointer, true);
+    document.addEventListener('keydown', onDocKey);
+    window.addEventListener('scroll', onWinScroll, true);
+    window.addEventListener('resize', onWinResize);
+    return () => {
+      document.removeEventListener('pointerdown', onDocPointer, true);
+      document.removeEventListener('keydown', onDocKey);
+      window.removeEventListener('scroll', onWinScroll, true);
+      window.removeEventListener('resize', onWinResize);
+    };
+  }, [open]);
+
+  useEffect(() => { if (open && placed) ensureVisible(); }, [open, placed, active]);
+  useEffect(() => { if (active >= options.length) setActive(Math.max(0, options.length - 1)); }, [options.length, active]);
+
+  return (
+    <div className={`anx-fsel ${className}`}>
+      <button ref={btnRef} id={ctrlId} type="button" className="anx-fsel__btn" role="combobox"
+        aria-haspopup="listbox" aria-expanded={open ? 'true' : 'false'} aria-controls={listId}
+        aria-activedescendant={open ? optId(active) : undefined} aria-label={ariaLabel}
+        disabled={disabled} onClick={() => (open ? close() : openPanel())} onKeyDown={onButtonKeydown}>
+        {selectedLabel ? <span className="anx-fsel__value">{selectedLabel}</span>
+          : <span className="anx-fsel__value anx-fsel__value--empty">{placeholder}</span>}
+        <ChevronDown size={16} strokeWidth={1.8} className="anx-fsel__caret" />
+      </button>
+      {open && createPortal(
+        <div ref={panelRef} className="anx-fsel__panel" id={listId} role="listbox"
+          data-up={up ? 'true' : 'false'}
+          style={{ left: pos.left, top: pos.top, minWidth: pos.w, transformOrigin: (up ? 'bottom' : 'top') + ' center', visibility: placed ? 'visible' : 'hidden' }}>
+          {options.map((o, i) => (
+            <div key={o.value} id={optId(i)} role="option" aria-selected={o.value === value ? 'true' : 'false'}
+              className={`anx-fsel__opt${i === active ? ' is-active' : ''}${o.value === value ? ' is-selected' : ''}`}
+              title={typeof o.label === 'string' ? o.label : undefined}
+              style={{ animationDelay: `${Math.min(i, 8) * 16}ms` }}
+              onMouseEnter={() => setActive(i)} onMouseDown={e => e.preventDefault()} onClick={() => choose(o)}>
+              <span className="anx-fsel__optlabel">{o.label}</span>
+              <span className="anx-fsel__check" aria-hidden="true"><Check size={14} strokeWidth={2.1} /></span>
+            </div>
+          ))}
+        </div>, document.body)}
+    </div>
+  );
 }
 export function Field({ label, hint, children }: { label: string; hint?: string; children: React.ReactNode }) {
   return (
@@ -219,11 +358,45 @@ export function Field({ label, hint, children }: { label: string; hint?: string;
 
 // ── Tabs ───────────────────────────────────────────────────
 export function Tabs({ items, value, onChange }: { items: { id: string; label: string }[]; value: string; onChange: (id: string) => void }) {
+  const rootRef = useRef<HTMLDivElement>(null);
+  const [thumb, setThumb] = useState({ x: 0, w: 0 });
+  const [ready, setReady] = useState(false);
+
+  const measure = (): boolean => {
+    const box = rootRef.current;
+    const active = box?.querySelector<HTMLElement>('.anx-segmented__opt[aria-pressed="true"]');
+    if (!box || !active) return false;
+    const b = box.getBoundingClientRect(), r = active.getBoundingClientRect();
+    if (!r.width) return false;
+    const x = r.left - b.left, w = r.width;
+    setThumb(prev => (prev.x === x && prev.w === w ? prev : { x, w }));
+    return true;
+  };
+
+  useEffect(() => {
+    let raf = 0, attempts = 0;
+    const tick = () => {
+      if (measure()) { raf = requestAnimationFrame(() => setReady(true)); return; }
+      if (attempts++ < 60) raf = requestAnimationFrame(tick);
+    };
+    tick();
+    return () => cancelAnimationFrame(raf);
+  }, []);
+  useEffect(() => { const raf = requestAnimationFrame(measure); return () => cancelAnimationFrame(raf); }, [value]);
+  useEffect(() => {
+    const box = rootRef.current;
+    if (!box || typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(() => measure());
+    ro.observe(box);
+    return () => ro.disconnect();
+  }, []);
+
   return (
-    <div className="flex gap-1 rounded-lg border border-line bg-panel p-1">
+    <div ref={rootRef} className={`anx-segmented${ready ? ' is-ready' : ''}`} role="group">
+      <span className="anx-segmented__thumb" style={{ width: thumb.w, transform: `translateX(${thumb.x}px)` }} aria-hidden="true" />
       {items.map(it => (
-        <button key={it.id} onClick={() => onChange(it.id)}
-          className={`min-h-[26px] rounded-md px-3 py-1.5 text-sm transition-all duration-150 active:scale-[0.96] ${value === it.id ? 'bg-accent-dim font-medium text-accent' : 'text-txt2 hover:bg-panel2 hover:text-txt'}`}>
+        <button key={it.id} type="button" className="anx-segmented__opt" aria-pressed={value === it.id}
+          onClick={() => onChange(it.id)}>
           {it.label}
         </button>
       ))}

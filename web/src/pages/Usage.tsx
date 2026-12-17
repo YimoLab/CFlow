@@ -102,8 +102,8 @@ export function Usage() {
   const dayOption = useMemo(() => {
     if (!dayRows) return null;
     const C = {
-      accent: themeColor('--color-accent'), brand2: themeColor('--color-brand2'),
-      violet: themeColor('--color-violet'),
+      accent: themeColor('--ink'), brand2: themeColor('--muted-text'),
+      violet: themeColor('--muted'),
       txt2: themeColor('--color-txt2'), ok: themeColor('--color-ok'),
       txt3: themeColor('--color-txt3'), line: themeColor('--color-line'), line2: themeColor('--color-line2'),
     };
@@ -163,8 +163,8 @@ export function Usage() {
   const modelOption = useMemo(() => {
     if (!modelRows) return null;
     const C = {
-      accent: themeColor('--color-accent'), brand2: themeColor('--color-brand2'),
-      violet: themeColor('--color-violet'), warn: themeColor('--color-warn'), ok: themeColor('--color-ok'),
+      accent: themeColor('--ink'), brand2: themeColor('--muted-text'),
+      violet: themeColor('--muted'), warn: themeColor('--color-warn'), ok: themeColor('--color-ok'),
       txt2: themeColor('--color-txt2'), line: themeColor('--color-line'), line2: themeColor('--color-line2'),
     };
     const base = echartsBase();
