@@ -372,3 +372,9 @@ Web 管理界面采用 **鉴枢（AuthNexus）设计系统 v0.1.0**，全站只�
 
 MIT（本项目）。协议层派生自 [MAXeaglet/commandcode-proxy](https://github.com/MAXeaglet/commandcode-proxy)（MIT），
 vendored 基线 `9bdfafc`，详见 [NOTICE](./NOTICE) 与 [LICENSE](./LICENSE)。
+
+---
+
+## 来源声明
+
+本仓库是基于 [learningdog1/CommandCodeGo-manager](https://github.com/learningdog1/CommandCodeGo-manager) 的二次修改版本，原作者版权归原作者所有。
