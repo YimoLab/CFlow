@@ -6,7 +6,7 @@ import { createRequire } from 'node:module';
 import { join } from 'node:path';
 
 const require_ = createRequire(import.meta.url);
-const { compareVersions, parseVersion, pickAsset, digestToHex, createUpdater } = require_('../desktop/updater.cjs');
+const { compareVersions, parseVersion, pickAsset, digestToHex, createUpdater, RELEASE_REPO } = require_('../desktop/updater.cjs');
 
 test('parseVersion:接受/拒绝的标签形态', () => {
   assert.deepEqual(parseVersion('v0.2.14'), { major: 0, minor: 2, patch: 14, pre: '' });
@@ -31,7 +31,7 @@ test('compareVersions:主版本/预发布语义', () => {
 
 const RELEASE = {
   tag_name: 'v0.2.15',
-  html_url: 'https://github.com/learningdog1/CommandCodeGo-manager/releases/tag/v0.2.15',
+  html_url: 'https://github.com/YimoLab/CommandCodeGo-manager-RE/releases/tag/v0.2.15',
   body: '修复若干问题',
   assets: [
     { name: 'CommandCodeGo.Manager-Portable-0.2.15-x64.exe', size: 94_000_000, digest: 'sha256:' + 'a'.repeat(64) },
@@ -114,7 +114,7 @@ function makeReleaseAssets(version) {
   return list;
 }
 
-function stubUpdater({ version = '0.2.14', latest = '0.2.15', fetchImpl, onUpdateAvailable } = {}) {
+function stubUpdater({ version = '0.2.14', latest = '0.2.15', fetchImpl, onUpdateAvailable, spawnDetached, quitApp } = {}) {
   const tmp = mkdtempSync(join(tmpdir(), 'ccp-upd-test-'));
   const realFetch = globalThis.fetch;
   if (fetchImpl) globalThis.fetch = fetchImpl;
@@ -123,8 +123,8 @@ function stubUpdater({ version = '0.2.14', latest = '0.2.15', fetchImpl, onUpdat
     app: { getVersion: () => version, isPackaged: true, getPath: () => tmp },
     notify: s => states.push(s.status),
     onUpdateAvailable,
-    spawnDetached: () => {},
-    quitApp: () => {},
+    spawnDetached: spawnDetached ?? (() => {}),
+    quitApp: quitApp ?? (() => {}),
   });
   return {
     upd, states, tmp,
@@ -134,7 +134,7 @@ function stubUpdater({ version = '0.2.14', latest = '0.2.15', fetchImpl, onUpdat
 
 const releaseJson = latest => ({
   tag_name: `v${latest}`,
-  html_url: 'https://github.com/learningdog1/CommandCodeGo-manager/releases/tag/v' + latest,
+  html_url: 'https://github.com/YimoLab/CommandCodeGo-manager-RE/releases/tag/v' + latest,
   body: '修复若干问题',
   assets: makeReleaseAssets(latest).map(a => ({ ...a, size: 4096, browser_download_url: 'https://example.com/' + a.name, digest: 'sha256:' + 'f'.repeat(64) })),
 });
@@ -231,5 +231,63 @@ test('状态机:下载内容与 digest 不符 → 拒绝 ready', { skip: process
     const s2 = await h.upd.download();
     assert.equal(s2.status, 'available');
     assert.match(s2.error, /sha256 校验失败/);
+  } finally { h.restore(); }
+});
+
+test('更新源:指向当前仓库而不是旧 upstream', () => {
+  assert.equal(RELEASE_REPO, 'YimoLab/CommandCodeGo-manager-RE');
+});
+
+test('自动更新:默认关闭；开启后 check → 自动下载 → sha256 校验 → apply → quit', { skip: process.platform !== 'win32' }, async () => {
+  const rel = releaseJson('0.2.15');
+  const payload = new Uint8Array(2048).fill(7);
+  const hex = createHash('sha256').update(payload).digest('hex');
+  for (const a of rel.assets) a.digest = `sha256:${hex}`;
+  let downloads = 0, spawned = 0, quits = 0;
+  const h = stubUpdater({
+    fetchImpl: async url => {
+      if (String(url).includes('api.github.com')) return new Response(JSON.stringify(rel), { headers: { 'content-type': 'application/json' } });
+      downloads++;
+      return new Response(payload, { headers: { 'content-length': String(payload.length) } });
+    },
+    spawnDetached: () => { spawned++; },
+    quitApp: () => { quits++; },
+  });
+  try {
+    assert.equal(h.upd.state.autoUpdate, false); // 默认不能静默重启
+    await h.upd.check(true);
+    assert.equal(h.upd.state.status, 'available');
+    await new Promise(r => setTimeout(r, 20));
+    assert.equal(downloads, 0); // 未开启时只提示，不自动下载
+    const s = h.upd.setAutoUpdate(true);
+    assert.equal(s.autoUpdate, true);
+    for (let i = 0; i < 200 && h.upd.state.status !== 'applying'; i++) await new Promise(r => setTimeout(r, 10));
+    assert.equal(h.upd.state.status, 'applying');
+    assert.equal(downloads, 1);
+    assert.equal(spawned, 1);
+    assert.equal(quits, 1);
+    assert.deepEqual(JSON.parse(readFileSync(join(h.tmp, 'update', 'auto-update.json'), 'utf-8')), { enabled: true });
+  } finally { h.restore(); }
+});
+
+test('自动更新:没有 sha256 digest 的资产不自动安装', { skip: process.platform !== 'win32' }, async () => {
+  const rel = releaseJson('0.2.15');
+  for (const a of rel.assets) a.digest = '';
+  let downloads = 0, quits = 0;
+  const h = stubUpdater({
+    fetchImpl: async url => {
+      if (String(url).includes('api.github.com')) return new Response(JSON.stringify(rel), { headers: { 'content-type': 'application/json' } });
+      downloads++;
+      return new Response(new Uint8Array(8));
+    },
+    quitApp: () => { quits++; },
+  });
+  try {
+    await h.upd.check(true);
+    h.upd.setAutoUpdate(true);
+    await new Promise(r => setTimeout(r, 20));
+    assert.equal(downloads, 0);
+    assert.equal(quits, 0);
+    assert.equal(h.upd.state.status, 'available');
   } finally { h.restore(); }
 });

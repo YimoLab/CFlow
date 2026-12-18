@@ -119,7 +119,8 @@ function TokenGate({ onRetry }: { onRetry: () => void }) {
 }
 
 // 新版本提示条(issue #11):桌面版自动检查到新版本时出现在顶栏下方,
-// 只提示不动作(下载/重启都在设置页由用户确认);每个版本可手动关闭一次。
+// 默认只提示不动作(下载/重启都在设置页确认);开了自动更新则显示为已开启。
+// 每个版本可手动关闭一次。
 const DISMISS_KEY = 'ccp-update-dismissed';
 function UpdateBanner() {
   const navigate = useNavigate();
@@ -143,7 +144,7 @@ function UpdateBanner() {
     <div className="flex h-9 shrink-0 items-center gap-2 border-b border-accent/25 bg-accent-dim px-5 text-xs text-txt">
       <ArrowUpCircle size={14} className="shrink-0 text-accent" />
       <span className="truncate">发现新版本 <span className="tnum font-semibold">v{st!.latestVersion}</span>
-        (当前 v{st!.currentVersion}),仅提示、不会自动更新</span>
+        (当前 v{st!.currentVersion}),{st!.autoUpdate ? '已开启自动更新' : '前往设置查看详情'}</span>
       <button
         onClick={() => navigate('/settings')}
         className="ml-1 shrink-0 rounded border border-accent/40 px-2 py-0.5 font-medium text-accent transition-colors hover:bg-accent/10">

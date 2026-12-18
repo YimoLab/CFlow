@@ -1,5 +1,6 @@
-// 桌面版更新器(issue #11):GitHub Releases 检查 → 只提示不静默 →
+// 桌面版更新器(issue #11):GitHub Releases 检查 → 默认只提示不静默 →
 // 用户确认后下载(sha256 校验)→ 「重启以更新」才落盘替换。
+// 可选「自动更新」开关(默认关):开启后 check → download → apply 全自动。
 //
 // 设计要点(对应 issue 验收):
 // - 自动检查每 6h 一次;断网 / 限流 / 无权限一律静默跳过,手动检查才回显错误;
@@ -19,7 +20,7 @@ const path = require('node:path');
 const { Readable } = require('node:stream');
 const { pipeline } = require('node:stream/promises');
 
-const RELEASE_REPO = 'learningdog1/CommandCodeGo-manager';
+const RELEASE_REPO = 'YimoLab/CommandCodeGo-manager-RE';
 const API_LATEST = `https://api.github.com/repos/${RELEASE_REPO}/releases/latest`;
 const RELEASE_PAGE = `https://github.com/${RELEASE_REPO}/releases/latest`;
 const CHECK_INTERVAL_MS = 6 * 60 * 60 * 1000; // 自动检查间隔:6h(未认证限额 60 次/h,绰绰有余)
@@ -175,6 +176,7 @@ function createUpdater(ctx) {
   const stateDir = path.join(app.getPath('userData'), 'update');
   const rollbackRoot = path.join(app.getPath('userData'), 'rollback');
   const pendingFile = path.join(stateDir, 'pending.json');
+  const autoUpdateFile = path.join(stateDir, 'auto-update.json');
 
   const currentVersion = app.getVersion();
   const platform = process.platform;
@@ -183,12 +185,17 @@ function createUpdater(ctx) {
   const isNsisInstall = !!(installDir && existsSync(path.join(installDir, `Uninstall ${productName}.exe`)));
   // 一键重启更新:仅打包后的 Windows(安装/便携均可);macOS 未签名不支持原位替换
   const canSelfUpdate = app.isPackaged && platform === 'win32';
+  let autoUpdateOn = false; // 自动更新默认关闭：自动重启会打断正在处理的请求，由用户在设置里显式开启
+  if (canSelfUpdate) {
+    try { autoUpdateOn = JSON.parse(readFileSync(autoUpdateFile, 'utf-8')).enabled === true; } catch { /* 缺省关闭 */ }
+  }
 
   let state = {
     supported: app.isPackaged,
     canSelfUpdate,
     platform,
     currentVersion,
+    autoUpdate: autoUpdateOn,
     status: 'idle',
     checkedAt: null,
     latestVersion: null,
@@ -201,6 +208,7 @@ function createUpdater(ctx) {
   let timer = null;
   let notifiedFor = null; // 已气泡提示过的版本,避免每 6h 重复弹
   let downloadedFile = null;
+  let autoRun = null;
 
   const setState = patch => { state = { ...state, ...patch }; notify(state); };
 
@@ -222,6 +230,37 @@ function createUpdater(ctx) {
       if (!r.ok) throw new Error(`HTTP ${r.status}`);
       return await r.json();
     } finally { clearTimeout(t); }
+  }
+
+  /** 开启/关闭自动更新（只对支持原位替换的 Windows 打包版生效），设置落盘到 userData。 */
+  function setAutoUpdate(enabled) {
+    const next = enabled === true && canSelfUpdate;
+    if (next === autoUpdateOn) return state;
+    autoUpdateOn = next;
+    try {
+      mkdirSync(stateDir, { recursive: true });
+      writeFileSync(autoUpdateFile, JSON.stringify({ enabled: next }));
+    } catch (e) { log(`save auto-update setting failed: ${e.message}`); }
+    setState({ autoUpdate: next });
+    if (next) kickAutoUpdate();
+    return state;
+  }
+
+  /** 自动更新的后台链路:有新版 → 下载并 sha256 校验 → 直接 apply 退出并重启。
+   *  只在用户显式开启 autoUpdate 的 Windows 打包版触发；没有 digest 的资产不自动装。 */
+  function kickAutoUpdate() {
+    if (!autoUpdateOn || !canSelfUpdate || autoRun) return;
+    if (state.status !== 'available' && state.status !== 'ready') return;
+    autoRun = (async () => {
+      try {
+        if (state.status === 'available') {
+          if (!state.asset?.digest) { log('auto update skipped: asset has no sha256 digest'); return; }
+          await download();
+        }
+        if (state.status === 'ready' && autoUpdateOn) apply();
+      } catch (e) { log(`auto update failed: ${e.message}`); }
+      finally { autoRun = null; }
+    })();
   }
 
   /** 检查更新。manual=true 时错误写入 state.error 回显;自动轮询静默吞掉。 */
@@ -254,6 +293,7 @@ function createUpdater(ctx) {
         ctx.onUpdateAvailable?.(latest, state.releaseUrl);
       }
       if (latest !== prevLatest) downloadedFile = null; // 目标版本变了,旧下载作废
+      if (autoUpdateOn) kickAutoUpdate();
       log(`update check: current=${currentVersion} latest=${latest} newer=${newer} asset=${asset?.name ?? 'none'}`);
       return state;
     } catch (e) {
@@ -413,7 +453,7 @@ function createUpdater(ctx) {
 
   return {
     get state() { return state; },
-    check, download, apply,
+    check, download, apply, setAutoUpdate,
     revealDownloaded,
     readPending, confirmBootOk, rollbackNow,
     startAutoCheck,
@@ -422,4 +462,4 @@ function createUpdater(ctx) {
   };
 }
 
-module.exports = { createUpdater, parseVersion, compareVersions, pickAsset, digestToHex };
+module.exports = { createUpdater, parseVersion, compareVersions, pickAsset, digestToHex, RELEASE_REPO };

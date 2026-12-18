@@ -6,6 +6,7 @@ export interface DesktopUpdateState {
   canSelfUpdate: boolean; // Windows 打包版才支持一键「重启以更新」
   platform: string;
   currentVersion: string;
+  autoUpdate: boolean;    // 可选:有新版自动下载并重启安装(默认关)
   status: 'idle' | 'checking' | 'uptodate' | 'available' | 'downloading' | 'ready' | 'applying';
   checkedAt: number | null;
   latestVersion: string | null;
@@ -24,6 +25,7 @@ export interface CcpDesktop {
   checkUpdate(): Promise<DesktopUpdateState>;
   downloadUpdate(): Promise<DesktopUpdateState>;
   applyUpdate(): Promise<boolean>;
+  setAutoUpdate(enabled: boolean): Promise<DesktopUpdateState>;
   revealDownload(): Promise<void>;
   openReleasePage(): Promise<void>;
   onUpdateState(cb: (s: DesktopUpdateState) => void): () => void;

@@ -3,7 +3,7 @@
 **Effective date / 生效日期:** 2026-11-03
 
 CommandCodeGo Manager ("this app") is a local reverse-proxy desktop application
-published at <https://github.com/learningdog1/CommandCodeGo-manager>. This policy
+published at <https://github.com/YimoLab/CommandCodeGo-manager-RE>. This policy
 describes what data the app handles and where it goes.
 
 ## Summary
@@ -12,8 +12,8 @@ This app runs entirely on your machine. It contains **no telemetry, no
 analytics, no crash reporting, no advertising, and no developer-operated
 servers**. The developer does not collect, receive, or process any of your data.
 The only network requests the app makes go to (1) the upstream subscription
-endpoint that *you* configure, and (2) the public npm registry for an anonymous
-version check.
+endpoint that *you* configure, (2) the public npm registry for an anonymous
+version check, and (3) GitHub Releases for the desktop update checker.
 
 ## Data stored on your device
 
@@ -32,7 +32,7 @@ Nothing persists anywhere else.
 
 ## Network requests the app makes
 
-The app makes requests to exactly two kinds of destinations:
+The app makes requests to exactly three kinds of destinations:
 
 1. **The upstream endpoint you configure** (default
    `https://api.commandcode.ai`). This is the core function of the app: your
@@ -44,10 +44,16 @@ The app makes requests to exactly two kinds of destinations:
    periodic `GET` to detect upstream protocol changes. No data is attached to
    this request beyond what any HTTP request inherently carries (e.g. your IP
    address to the registry).
+3. **GitHub Releases** (`https://api.github.com/repos/YimoLab/CommandCodeGo-manager-RE/releases/latest`
+   and its release asset URLs) — only from the desktop build's update checker:
+   an anonymous `GET` at startup and roughly every six hours, plus an update
+   package download when you confirm it (or enable the opt-in automatic
+   update). GitHub's own privacy policy applies.
 
-No other outbound connections exist. There is no auto-updater; updates come
-from GitHub Releases or your package manager (e.g. WinGet), which are subject
-to their own services' policies.
+No other outbound connections exist. The desktop app includes this update
+checker; there is no other auto-updater. Updates come from GitHub Releases or
+your package manager (e.g. WinGet), which are subject to their own services'
+policies.
 
 ## Web administration interface
 
@@ -59,14 +65,14 @@ you are responsible for controlling network access to it.
 ## Contact
 
 Questions about this policy can be raised at
-<https://github.com/learningdog1/CommandCodeGo-manager/issues>.
+<https://github.com/YimoLab/CommandCodeGo-manager-RE/issues>.
 
 ---
 
 # 隐私政策（中文）
 
 CommandCodeGo Manager（"本应用"）是一个纯本地运行的反向代理桌面应用，
-源码仓库为 <https://github.com/learningdog1/CommandCodeGo-manager>。
+源码仓库为 <https://github.com/YimoLab/CommandCodeGo-manager-RE>。
 
 ## 概要
 
@@ -89,7 +95,7 @@ CommandCodeGo Manager（"本应用"）是一个纯本地运行的反向代理桌
 
 ## 应用发起的网络请求
 
-仅以下两类：
+仅以下三类：
 
 1. **你配置的上游端点**（默认 `https://api.commandcode.ai`）。这是应用的
    核心功能：模型请求（含其内容）与订阅凭证会被转发至该服务商，由其按
@@ -98,9 +104,13 @@ CommandCodeGo Manager（"本应用"）是一个纯本地运行的反向代理桌
 2. **`https://registry.npmjs.org/command-code/latest`** —— 周期性的匿名
    `GET` 请求，用于检测上游协议变化。除任何 HTTP 请求天然携带的信息
    （如你的 IP 地址对注册表可见）外，不附加任何数据。
+3. **GitHub Releases**（`https://api.github.com/repos/YimoLab/CommandCodeGo-manager-RE/releases/latest`
+   及其发布资产地址）—— 仅桌面版的更新检查器使用：启动时与约每 6 小时
+   发一次匿名 `GET`，以及在你确认下载（或开启可选的自动更新）时下载更新包。
+   适用 GitHub 自身的隐私政策。
 
-不存在其他出站连接。应用没有自动更新器；更新来自 GitHub Releases 或
-你的包管理器（如 WinGet），受相应服务自身的政策约束。
+不存在其他出站连接。桌面版包含上述更新检查器，没有其他自动更新器；更新
+来自 GitHub Releases 或你的包管理器（如 WinGet），受相应服务自身的政策约束。
 
 ## Web 管理界面
 
@@ -111,4 +121,4 @@ CommandCodeGo Manager（"本应用"）是一个纯本地运行的反向代理桌
 ## 联系方式
 
 关于本政策的问题请在
-<https://github.com/learningdog1/CommandCodeGo-manager/issues> 提出。
+<https://github.com/YimoLab/CommandCodeGo-manager-RE/issues> 提出。

@@ -1,6 +1,6 @@
 // 「软件更新」卡(issue #11):仅在 Electron 桌面版注入 window.ccpDesktop 时渲染。
-// 流程:检查更新 → 有新版先看更新说明 → 手动「下载更新」(sha256 校验)→
-// 「重启以更新」才真正替换程序文件;绝不静默重启(服务可能正替客户端跑请求)。
+// 默认流程:检查更新 → 有新版看更新说明 → 手动「下载更新」(sha256 校验)→
+// 「重启以更新」才替换。可选「自动更新」开关(默认关,用户显式开启后才自动)。
 import { useEffect, useState } from 'react';
 import { desktop, type DesktopUpdateState } from '../desktop';
 import { Badge, Button, Card, CardBody, CardHeader, toast } from '../ui';
@@ -44,10 +44,11 @@ export function UpdateCard() {
   const status = st?.status ?? 'idle';
   const hasNew = ['available', 'downloading', 'ready'].includes(status);
   const asset = st?.asset ?? null;
+  const autoOn = !!st?.autoUpdate;
 
   return (
     <Card>
-      <CardHeader title="软件更新" extra={<span className="text-xs text-txt3">桌面版 · 检查/下载均需确认,不会自动重启</span>} />
+      <CardHeader title="软件更新" extra={<span className="text-xs text-txt3">{autoOn ? '桌面版 · 自动更新已开启' : '桌面版 · 自动检查,手动确认更新'}</span>} />
       <CardBody className="p-4">
         {/* 版本行 */}
         <div className="mb-3 flex flex-wrap items-center gap-x-6 gap-y-1.5 text-sm">
@@ -58,6 +59,21 @@ export function UpdateCard() {
                 : <span className="text-txt3">尚未检查</span>}
           </span>
           {status === 'uptodate' && <Badge kind="ok">已是最新</Badge>}
+        </div>
+
+        {/* 自动更新开关(默认关;自动重启会打断正在处理的请求) */}
+        <div className="mb-3 flex items-center justify-between gap-3 rounded-lg border border-line bg-bg px-3 py-2.5">
+          <div className="min-w-0">
+            <div className="text-xs font-medium text-txt">自动更新</div>
+            <div className="mt-0.5 text-xs leading-relaxed text-txt3">
+              {!st?.canSelfUpdate ? '仅 Windows 打包版支持自动安装'
+                : '发现新版本后自动下载、校验并重启安装；会中断正在处理的请求，默认关闭'}
+            </div>
+          </div>
+          <Button size="sm" variant={autoOn ? 'primary' : 'default'} disabled={busy || !st?.canSelfUpdate}
+            onClick={call(() => d.setAutoUpdate(!autoOn))}>
+            {autoOn ? '已开启' : '已关闭'}
+          </Button>
         </div>
 
         {/* 更新说明(有新版时) */}
@@ -82,7 +98,9 @@ export function UpdateCard() {
         {status === 'ready' && (
           <div className="mb-3 rounded-lg border border-accent/30 bg-accent-dim px-3 py-2.5 text-xs leading-relaxed text-txt">
             {st?.canSelfUpdate
-              ? '新版本已下载并通过校验。点击「重启以更新」后会退出应用完成替换并自动重启,请确认当前没有正在进行的请求。'
+              ? autoOn
+                ? '自动更新已开启:新版本已下载并通过校验,正在退出并重启安装…'
+                : '新版本已下载并通过校验。点击「重启以更新」后会退出应用完成替换并自动重启,请确认当前没有正在进行的请求。'
               : '更新包已下载并通过校验。macOS 应用未签名,不支持自动替换:请在 Finder 中查看下载好的包,手动替换现有 .app 后重新打开。'}
             {asset && !asset.digest && <div className="mt-1 text-warn">该资产未提供 sha256 摘要,已跳过完整性校验。</div>}
           </div>

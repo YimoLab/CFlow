@@ -10,6 +10,7 @@ contextBridge.exposeInMainWorld('ccpDesktop', {
   checkUpdate: () => ipcRenderer.invoke('ccp:update-check'),
   downloadUpdate: () => ipcRenderer.invoke('ccp:update-download'),
   applyUpdate: () => ipcRenderer.invoke('ccp:update-apply'),
+  setAutoUpdate: enabled => ipcRenderer.invoke('ccp:update-set-auto', enabled),
   revealDownload: () => ipcRenderer.invoke('ccp:update-reveal'),
   openReleasePage: () => ipcRenderer.invoke('ccp:update-open-release'),
   onUpdateState: cb => {

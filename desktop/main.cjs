@@ -192,7 +192,8 @@ function createTray(uiHost, port) {
 }
 
 // ── 更新(issue #11)────────────────────────────────────────
-// 只提示不静默替换:检查/下载/重启更新全部由用户在界面上确认,
+// 默认只提示不静默替换:检查/下载/重启更新由用户在界面上确认;
+// 用户可在设置里显式开启「自动更新」(检查→下载→重启全自动,默认关)。
 // 托盘仅展示状态与入口;自动检查失败一律静默(不打扰、不弹框)。
 let updater = null;
 let trayCtx = { uiHost: '127.0.0.1', port: 3050 };
@@ -263,6 +264,7 @@ function setupUpdater() {
   ipcMain.handle('ccp:update-check', () => updater.check(true));
   ipcMain.handle('ccp:update-download', () => updater.download());
   ipcMain.handle('ccp:update-apply', () => updater.apply());
+  ipcMain.handle('ccp:update-set-auto', (_e, enabled) => updater.setAutoUpdate(enabled === true));
   ipcMain.handle('ccp:update-reveal', () => updater.revealDownloaded());
   ipcMain.handle('ccp:update-open-release', () => shell.openExternal(updater.releasePage));
   updater.startAutoCheck(); // 打包后:启动 30s 首查 + 每 6h 轮询,全部静默
