@@ -6,11 +6,6 @@
 
 <p align="center">把 <strong>Command Code</strong> 的订阅额度，变成任意 harness 都能用的 OpenAI / Anthropic 兼容端点。</p>
 
-<p align="center">
-  <a href="https://linux.do"><img src="https://img.shields.io/badge/LinuxDo-友链-0099FF?style=for-the-badge&logo=discourse&logoColor=white" alt="LinuxDo"></a>
-  <img src="https://img.shields.io/badge/Node-%E2%89%A522.5-3C873A?style=flat-square&logo=node.js&logoColor=white" alt="Node >= 22.5">
-</p>
-
 [Command Code](https://commandcode.ai)（含 $1/月的 Go 套餐）订阅反向代理。CFlow 对外提供
 `/v1/chat/completions`、`/v1/responses` 与 `/v1/messages`，Claude Code、OpenCode、ZCode、cURL
 或任意 OpenAI · Anthropic SDK 都能直接接入；自带完整的中文 Web 管理台——仪表盘、请求日志、
