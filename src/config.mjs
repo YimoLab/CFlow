@@ -31,7 +31,7 @@ export function defaults() {
     apiBase: 'https://api.commandcode.ai',
     apiPrefix: 'alpha', // 上游路由前缀：1.53.1 用 alpha；1.95.0 起官方 CLI 改走 v1
     clientVersion: DEFAULT_CLIENT_VERSION, // 对外自报版本（绕过上游最低版本闸门，不改 wire 形状）
-    projectSlug: 'cc-proxy',
+    projectSlug: 'cflow',
     apiKey: '',
     logFile: '',
     logLevel: 'info',

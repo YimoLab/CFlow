@@ -2,7 +2,7 @@
 <project version="4">
   <component name="ProjectModuleManager">
     <modules>
-      <module fileurl="file://$PROJECT_DIR$/.idea/CommandCodeGo-manager-RE.iml" filepath="$PROJECT_DIR$/.idea/CommandCodeGo-manager-RE.iml" />
+      <module fileurl="file://$PROJECT_DIR$/.idea/CFlow.iml" filepath="$PROJECT_DIR$/.idea/CFlow.iml" />
     </modules>
   </component>
 </project>

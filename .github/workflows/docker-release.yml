@@ -21,8 +21,8 @@ permissions:
   packages: write
 
 env:
-  GHCR_IMAGE: ghcr.io/yimolab/commandcodego-manager-re
-  DH_IMAGE: docker.io/casualness/commandcodego-manager-re
+  GHCR_IMAGE: ghcr.io/yimolab/cflow
+  DH_IMAGE: docker.io/casualness/cflow
 
 jobs:
   build:

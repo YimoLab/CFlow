@@ -1,12 +1,12 @@
 services:
-  ccp:
+  cflow:
     # 默认拉自己的 Docker Hub 镜像(CI 构建,linux/amd64 + arm64,公开直拉)
-    image: docker.io/casualness/commandcodego-manager-re:latest
+    image: docker.io/casualness/cflow:latest
     # 源码构建(改了代码或不想依赖镜像仓库):注释上面 image 行,启用下面这行
     # build: .
-    # GHCR 同内容镜像:ghcr.io/yimolab/commandcodego-manager-re:latest(默认 Private,
+    # GHCR 同内容镜像:ghcr.io/yimolab/cflow:latest(默认 Private,
     # 匿名拉取需先在 Packages 设置改 Public)
-    container_name: commandcodego
+    container_name: cflow
     restart: unless-stopped
     ports:
       # 绑 0.0.0.0,公网/局域网直接可达;仅本机+反代使用可改回 "127.0.0.1:3050:3050"

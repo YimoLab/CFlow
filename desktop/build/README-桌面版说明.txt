@@ -1,4 +1,4 @@
-CommandCodeGo Manager 桌面版
+CFlow 桌面版
 ========================
 
 1. 打开即用:无需任何登录或密钥,直接进入管理界面。
@@ -13,7 +13,7 @@ CommandCodeGo Manager 桌面版
    账号风险自担,仅供学习研究。
 7. macOS 提示「已损坏」:应用未签名,浏览器下载自带隔离标记所致,文件完好。
    拖入「应用程序」后终端执行一次:
-   xattr -cr "/Applications/CommandCodeGo Manager.app"
+   xattr -cr "/Applications/CFlow.app"
    然后再打开即可。
 8. 检查更新:托盘菜单与「设置 → 软件更新」可查看当前/最新版本并手动检查,
    应用每 6 小时也会自动查一次(只提示,不会自动重启)。下载校验通过后,

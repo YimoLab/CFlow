@@ -125,7 +125,7 @@ server.keepAliveTimeout = KEEPALIVE_TIMEOUT_MS;
 server.headersTimeout = KEEPALIVE_TIMEOUT_MS + 1000;   // Node 要求 headersTimeout > keepAliveTimeout
 
 server.listen(CFG.port, CFG.host, () => {
-  log('info', 'CC Proxy started', {
+  log('info', 'CFlow started', {
     url: `http://${CFG.host}:${CFG.port}`,
     api: CFG.apiBase,
     models: MODELS.length,
@@ -188,7 +188,7 @@ server.listen(CFG.port, CFG.host, () => {
 // 监听失败(host 填了本机不存在的地址、端口被抢占等)默认是未处理的 'error'
 // 事件直接崩进程;给出可读的原因再退出(桌面版会把它显示在启动失败弹窗里)
 server.on('error', (e) => {
-  console.error(`[commandcodego-manager] 监听失败:${CFG.host}:${CFG.port}(${e.code ?? e.message})。` +
+  console.error(`[cflow] 监听失败:${CFG.host}:${CFG.port}(${e.code ?? e.message})。` +
     (e.code === 'EADDRNOTAVAIL' ? 'host 配成了本机不存在的地址,检查 config.json 的 host。' : ''));
   process.exit(1);
 });

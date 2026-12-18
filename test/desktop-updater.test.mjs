@@ -31,57 +31,57 @@ test('compareVersions:主版本/预发布语义', () => {
 
 const RELEASE = {
   tag_name: 'v0.2.15',
-  html_url: 'https://github.com/YimoLab/CommandCodeGo-manager-RE/releases/tag/v0.2.15',
+  html_url: 'https://github.com/YimoLab/CFlow/releases/tag/v0.2.15',
   body: '修复若干问题',
   assets: [
-    { name: 'CommandCodeGo.Manager-Portable-0.2.15-x64.exe', size: 94_000_000, digest: 'sha256:' + 'a'.repeat(64) },
-    { name: 'CommandCodeGo.Manager-Setup-0.2.15-x64.exe', size: 90_000_000, digest: 'sha256:' + 'b'.repeat(64) },
-    { name: 'CommandCodeGo.Manager-Setup-0.2.15-arm64.exe', size: 88_000_000, digest: '' },
-    { name: 'CommandCodeGo.Manager-Update-0.2.15-x64.zip', size: 92_000_000, digest: 'sha256:' + 'c'.repeat(64) },
-    { name: 'CommandCodeGo.Manager-0.2.15-arm64-mac.zip', size: 100_000_000, digest: 'sha256:' + 'd'.repeat(64) },
-    { name: 'CommandCodeGo.Manager-0.2.15-mac.zip', size: 101_000_000, digest: 'sha256:' + 'e'.repeat(64) },
+    { name: 'CFlow-Portable-0.2.15-x64.exe', size: 94_000_000, digest: 'sha256:' + 'a'.repeat(64) },
+    { name: 'CFlow-Setup-0.2.15-x64.exe', size: 90_000_000, digest: 'sha256:' + 'b'.repeat(64) },
+    { name: 'CFlow-Setup-0.2.15-arm64.exe', size: 88_000_000, digest: '' },
+    { name: 'CFlow-Update-0.2.15-x64.zip', size: 92_000_000, digest: 'sha256:' + 'c'.repeat(64) },
+    { name: 'CFlow-0.2.15-arm64-mac.zip', size: 100_000_000, digest: 'sha256:' + 'd'.repeat(64) },
+    { name: 'CFlow-0.2.15-mac.zip', size: 101_000_000, digest: 'sha256:' + 'e'.repeat(64) },
   ],
 };
 const assetNamed = (r, name) => r.assets.find(a => a.name === name);
 
 test('pickAsset:windows 按安装形态选包(便携=Update zip / NSIS=Setup exe)', () => {
   // 便携形态(默认):只认 Update zip —— Setup exe 会写注册表/快捷方式,破坏免安装属性
-  const portable = pickAsset(RELEASE, 'win32', 'x64', 'CommandCodeGo Manager', 'portable');
+  const portable = pickAsset(RELEASE, 'win32', 'x64', 'CFlow', 'portable');
   assert.equal(portable.kind, 'update-zip');
-  assert.equal(portable.name, 'CommandCodeGo.Manager-Update-0.2.15-x64.zip');
+  assert.equal(portable.name, 'CFlow-Update-0.2.15-x64.zip');
   assert.equal(portable.digest, 'c'.repeat(64));
   // NSIS 形态:首选 Setup exe
-  const nsis = pickAsset(RELEASE, 'win32', 'x64', 'CommandCodeGo Manager', 'nsis');
+  const nsis = pickAsset(RELEASE, 'win32', 'x64', 'CFlow', 'nsis');
   assert.equal(nsis.kind, 'nsis-setup');
-  assert.equal(nsis.name, 'CommandCodeGo.Manager-Setup-0.2.15-x64.exe');
+  assert.equal(nsis.name, 'CFlow-Setup-0.2.15-x64.exe');
   assert.equal(nsis.digest, 'b'.repeat(64));
 });
 
 test('pickAsset:windows arm64 不串到 x64 资产', () => {
-  const portable = pickAsset(RELEASE, 'win32', 'arm64', 'CommandCodeGo Manager', 'portable');
+  const portable = pickAsset(RELEASE, 'win32', 'arm64', 'CFlow', 'portable');
   assert.equal(portable, null); // 该 release 没打 arm64 的 Update zip
-  const nsis = pickAsset(RELEASE, 'win32', 'arm64', 'CommandCodeGo Manager', 'nsis');
-  assert.equal(nsis.name, 'CommandCodeGo.Manager-Setup-0.2.15-arm64.exe');
+  const nsis = pickAsset(RELEASE, 'win32', 'arm64', 'CFlow', 'nsis');
+  assert.equal(nsis.name, 'CFlow-Setup-0.2.15-arm64.exe');
   assert.equal(nsis.digest, ''); // 无 digest → 下载时跳过校验并提示
 });
 
 test('pickAsset:mac 按架构选 -mac.zip(x64 无架构后缀,arm64 有)', () => {
-  assert.equal(pickAsset(RELEASE, 'darwin', 'arm64', 'CommandCodeGo Manager').name, 'CommandCodeGo.Manager-0.2.15-arm64-mac.zip');
-  assert.equal(pickAsset(RELEASE, 'darwin', 'x64', 'CommandCodeGo Manager').name, 'CommandCodeGo.Manager-0.2.15-mac.zip');
+  assert.equal(pickAsset(RELEASE, 'darwin', 'arm64', 'CFlow').name, 'CFlow-0.2.15-arm64-mac.zip');
+  assert.equal(pickAsset(RELEASE, 'darwin', 'x64', 'CFlow').name, 'CFlow-0.2.15-mac.zip');
   // arm64 机器绝不能配到无后缀的 x64 包
-  const x64Only = { assets: [assetNamed(RELEASE, 'CommandCodeGo.Manager-0.2.15-mac.zip')] };
-  assert.equal(pickAsset(x64Only, 'darwin', 'arm64', 'CommandCodeGo Manager'), null);
+  const x64Only = { assets: [assetNamed(RELEASE, 'CFlow-0.2.15-mac.zip')] };
+  assert.equal(pickAsset(x64Only, 'darwin', 'arm64', 'CFlow'), null);
 });
 
 test('pickAsset:缺资产/空 release/其它平台返回 null', () => {
-  assert.equal(pickAsset({ assets: [] }, 'win32', 'x64', 'CommandCodeGo Manager'), null);
-  assert.equal(pickAsset(null, 'win32', 'x64', 'CommandCodeGo Manager'), null);
-  assert.equal(pickAsset(RELEASE, 'linux', 'x64', 'CommandCodeGo Manager'), null);
+  assert.equal(pickAsset({ assets: [] }, 'win32', 'x64', 'CFlow'), null);
+  assert.equal(pickAsset(null, 'win32', 'x64', 'CFlow'), null);
+  assert.equal(pickAsset(RELEASE, 'linux', 'x64', 'CFlow'), null);
   // 早期 release(如 v0.2.14)只有 Portable/Setup exe,没有 Update zip:
   // 便携形态选不出包(界面引导去发布页);NSIS 形态仍可用 Setup
-  const oldStyle = { assets: [assetNamed(RELEASE, 'CommandCodeGo.Manager-Portable-0.2.15-x64.exe')] };
-  assert.equal(pickAsset(oldStyle, 'win32', 'x64', 'CommandCodeGo Manager', 'portable'), null);
-  const oldNsis = pickAsset(oldStyle, 'win32', 'x64', 'CommandCodeGo Manager', 'nsis');
+  const oldStyle = { assets: [assetNamed(RELEASE, 'CFlow-Portable-0.2.15-x64.exe')] };
+  assert.equal(pickAsset(oldStyle, 'win32', 'x64', 'CFlow', 'portable'), null);
+  const oldNsis = pickAsset(oldStyle, 'win32', 'x64', 'CFlow', 'nsis');
   assert.equal(oldNsis, null); // 只有 Portable exe,Setup 缺席且无 zip 兜底
 });
 
@@ -100,7 +100,7 @@ import { mkdtempSync, rmSync, readFileSync, writeFileSync, mkdirSync } from 'nod
 import { tmpdir } from 'node:os';
 import { createHash } from 'node:crypto';
 
-const PN = 'CommandCodeGo Manager';
+const PN = 'CFlow';
 const pnDot = PN.replace(/ /g, '.');
 
 function makeReleaseAssets(version) {
@@ -134,7 +134,7 @@ function stubUpdater({ version = '0.2.14', latest = '0.2.15', fetchImpl, onUpdat
 
 const releaseJson = latest => ({
   tag_name: `v${latest}`,
-  html_url: 'https://github.com/YimoLab/CommandCodeGo-manager-RE/releases/tag/v' + latest,
+  html_url: 'https://github.com/YimoLab/CFlow/releases/tag/v' + latest,
   body: '修复若干问题',
   assets: makeReleaseAssets(latest).map(a => ({ ...a, size: 4096, browser_download_url: 'https://example.com/' + a.name, digest: 'sha256:' + 'f'.repeat(64) })),
 });
@@ -235,7 +235,7 @@ test('状态机:下载内容与 digest 不符 → 拒绝 ready', { skip: process
 });
 
 test('更新源:指向当前仓库而不是旧 upstream', () => {
-  assert.equal(RELEASE_REPO, 'YimoLab/CommandCodeGo-manager-RE');
+  assert.equal(RELEASE_REPO, 'YimoLab/CFlow');
 });
 
 test('自动更新:默认关闭；开启后 check → 自动下载 → sha256 校验 → apply → quit', { skip: process.platform !== 'win32' }, async () => {

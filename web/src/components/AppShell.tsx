@@ -4,7 +4,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { NavLink, useLocation, useNavigate, useOutlet } from 'react-router-dom';
 import {
-  Terminal, LayoutDashboard, ScrollText, BarChart3, Boxes, KeyRound, Fingerprint, Settings, Users, ArrowUpCircle, X,
+  LayoutDashboard, ScrollText, BarChart3, Boxes, KeyRound, Fingerprint, Settings, Users, ArrowUpCircle, X,
   PanelLeftClose, PanelLeftOpen,
 } from 'lucide-react';
 import { fetchOverview, setAdminToken, type ApiError, type Overview } from '../api';
@@ -95,9 +95,7 @@ function TokenGate({ onRetry }: { onRetry: () => void }) {
   return (
     <div className="flex h-full items-center justify-center p-6">
       <div className="w-full max-w-sm rounded-2xl border border-line bg-panel p-6 shadow-lg">
-        <div className="brand-gradient mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-xl text-white shadow-md">
-          <Terminal size={24} strokeWidth={2.4} />
-        </div>
+        <img src="/logo.svg" alt="CFlow" className="mx-auto mb-4 h-12 w-12 rounded-xl shadow-md" />
         <div className="text-center text-[15px] font-bold text-txt">管理界面已启用令牌鉴权</div>
         <div className="mt-1 text-center text-xs text-txt3">令牌由部署者在 CCP_ADMIN_TOKEN(如 docker-compose.yml)中设置</div>
         <input
@@ -209,12 +207,10 @@ export function AppShell() {
         className="flex w-52 shrink-0 flex-col border-r border-line bg-panel transition-[width] duration-200"
       >
         <div className={`flex items-center py-5 ${sidebarCollapsed ? 'justify-center px-0' : 'gap-3 px-4'}`}>
-          <div className="brand-gradient flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-white shadow-md">
-            <Terminal size={20} strokeWidth={2.4} />
-          </div>
+          <img src="/logo.svg" alt="" className="h-10 w-10 shrink-0 rounded-xl shadow-md" />
           <div className={sidebarCollapsed ? 'hidden' : undefined}>
-            <div className="text-[15px] font-extrabold leading-tight tracking-wide text-txt">CC Proxy</div>
-            <div className="text-[10px] leading-tight text-txt3">CommandCode 订阅反代</div>
+            <div className="text-[15px] font-extrabold leading-tight tracking-wide text-txt">CFlow</div>
+            <div className="text-[10px] leading-tight text-txt3">Command Code 订阅反代</div>
           </div>
         </div>
 

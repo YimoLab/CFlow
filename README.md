@@ -1,22 +1,28 @@
-# CommandCodeGo Manager
+<p align="center">
+  <img src="docs/logo-black/logo.svg" alt="CFlow" width="120">
+</p>
 
-[![LinuxDo](https://img.shields.io/badge/LinuxDo-友链-0099FF?style=for-the-badge&logo=discourse&logoColor=white)](https://linux.do)
-![Node](https://img.shields.io/badge/Node-%E2%89%A522.5-3C873A?style=flat-square&logo=node.js&logoColor=white)
+<h1 align="center">CFlow</h1>
 
-把 **Command Code** 的订阅额度，变成任意 harness 都能用的 **OpenAI / Anthropic 兼容端点**。
+<p align="center">把 <strong>Command Code</strong> 的订阅额度，变成任意 harness 都能用的 OpenAI / Anthropic 兼容端点。</p>
 
-[Command Code](https://commandcode.ai)（含 $1/月的 Go 套餐）订阅反向代理：对外提供
+<p align="center">
+  <a href="https://linux.do"><img src="https://img.shields.io/badge/LinuxDo-友链-0099FF?style=for-the-badge&logo=discourse&logoColor=white" alt="LinuxDo"></a>
+  <img src="https://img.shields.io/badge/Node-%E2%89%A522.5-3C873A?style=flat-square&logo=node.js&logoColor=white" alt="Node >= 22.5">
+</p>
+
+[Command Code](https://commandcode.ai)（含 $1/月的 Go 套餐）订阅反向代理。CFlow 对外提供
 `/v1/chat/completions`、`/v1/responses` 与 `/v1/messages`，Claude Code、OpenCode、ZCode、cURL
-或任意 OpenAI · Anthropic SDK 都能直接接入。自带完整的中文 Web 管理台——仪表盘、请求日志、
+或任意 OpenAI · Anthropic SDK 都能直接接入；自带完整的中文 Web 管理台——仪表盘、请求日志、
 用量统计、账号用量、模型价目、密钥管理、设备指纹、设置——以及开箱即用的 macOS / Windows 桌面版。
 
 协议层派生自 [MAXeaglet/commandcode-proxy](https://github.com/MAXeaglet/commandcode-proxy)（MIT，基线
 `9bdfafc`），wire 行为与其逐项对齐，并保持其测试套件全绿。详见 [NOTICE](./NOTICE)。
 
-> ⚠️ **免责声明**：本项目为非官方逆向工程产物，与 Command Code / Langbase 无关联。使用逆向协议可能违反
-> Command Code 服务条款，账号风险由使用者自行承担，仅供学习与研究用途。
+> **免责声明**：CFlow 是非官方逆向工程产物，与 Command Code / Langbase 无关联。使用逆向协议可能
+> 违反 Command Code 服务条款，账号风险由使用者自行承担，仅供学习与研究用途。
 
-![总览仪表盘 · 明亮模式](docs/screenshots/dashboard.png)
+![CFlow 总览仪表盘 · 明亮模式](docs/screenshots/dashboard.png)
 
 ## 目录
 
@@ -24,6 +30,7 @@
 - [界面预览](#界面预览)
 - [快速开始](#快速开始)
 - [接入 harness](#接入-harness)
+- [功能详解](#功能详解)
 - [配置](#配置)
 - [安全与部署](#安全与部署)
 - [界面设计](#界面设计)
@@ -31,16 +38,17 @@
 
 ## 核心特性
 
-- **三协议全兼容**：OpenAI Chat Completions、OpenAI Responses、Anthropic Messages，SSE 流式与非流式皆可
-- **完整的协议细节**：工具调用、多模态图片输入、`reasoning_effort`、缓存命中计量、thinking 签名伪装
-- **确定性设备指纹**：每个 key 对应一台固定设备，对齐官方 CLI 1.53.1 的流量形态；「设备指纹」页可可视化查验
-- **不会白等**：零输出 / 连续超时响应自动转 429，让下游 SDK 自动重试；客户端断连时真实中止上游
-- **客户端密钥体系**：`sk-ccp-*` 密钥（哈希存储、显式绑定上游 key、可吊销），也支持 `user_*` 直通
-- **Web 管理台**：实时请求日志（SSE）、用量聚合、密钥管理、协议漂移告警、账号用量矩阵与模型价目
-- **额度自动轮转**：402 信用耗尽、429 窗口到顶、甚至 200 的 SSE 内错误都能识别并换号重试（详见下文）
-- **SQLite 持久化**：内置 `node:sqlite`，零原生依赖；请求日志默认留 30 天，用量按天 × key × 模型聚合
-- **零运行时依赖**：Node ≥ 22.5 即可跑；同时提供 esbuild 单文件 bundle 与桌面应用
-- **鉴枢设计系统**：全站使用 AuthNexus 设计系统，仅此一套主题，内置明亮 / 暗黑两种模式
+- **三协议全兼容**：OpenAI Chat Completions、OpenAI Responses、Anthropic Messages，SSE 流式与非流式皆可。
+- **完整的协议细节**：工具调用、多模态图片输入、`reasoning_effort`、缓存命中计量、thinking 签名伪装。
+- **确定性设备指纹**：每个 key 对应一台固定设备，对齐官方 CLI 1.53.1 的流量形态；「设备指纹」页可可视化查验。
+- **不会白等**：零输出 / 连续超时响应自动转 429，让下游 SDK 自动重试；客户端断连时真实中止上游。
+- **客户端密钥体系**：`sk-ccp-*` 密钥（哈希存储、显式绑定上游 key、可吊销），也支持 `user_*` 直通。
+- **Web 管理台**：实时请求日志（SSE）、用量聚合、密钥管理、协议漂移告警、账号用量矩阵与模型价目。
+- **额度自动轮转**：402 信用耗尽、429 窗口到顶、甚至 200 的 SSE 内错误都能识别并换号重试。
+- **SQLite 持久化**：内置 `node:sqlite`，零原生依赖；请求日志默认留 30 天，用量按天 × key × 模型聚合。
+- **零运行时依赖**：Node ≥ 22.5 即可跑；同时提供 esbuild 单文件 bundle 与桌面应用。
+- **懂产品的桌面客户端**：macOS / Windows 安装包、系统托盘、启动页，以及可选的在线自动更新。
+- **鉴枢设计系统**：全站使用 AuthNexus 设计系统，仅此一套主题，内置明亮 / 暗黑两种模式。
 
 ## 界面预览
 
@@ -69,22 +77,22 @@
 
 ### 方式〇：桌面版（macOS / Windows，推荐）
 
-从 `release/` 目录（或 GitHub Releases / Actions 产物）取安装包：
+从 GitHub Releases（或 `release/` 目录 / Actions 产物）获取安装包：
 
 | 平台 | 文件 | 说明 |
 |---|---|---|
-| macOS Apple Silicon | `CommandCodeGo Manager-<v>-arm64.dmg` | M 系列芯片 |
-| macOS Intel | `CommandCodeGo Manager-<v>.dmg` | — |
-| Windows x64 | `CommandCodeGo Manager-Setup-<v>-x64.exe` | 安装版（NSIS） |
-| Windows x64 | `CommandCodeGo Manager-Portable-<v>-x64.exe` | 免安装便携版 |
-| Windows 通用 | `CommandCodeGo Manager-Setup-<v>.exe` | 双架构合并安装器 |
+| macOS Apple Silicon | `CFlow-<v>-arm64.dmg` | M 系列芯片 |
+| macOS Intel | `CFlow-<v>.dmg` | Intel 芯片 |
+| Windows x64 | `CFlow-Setup-<v>-x64.exe` | 安装版（NSIS） |
+| Windows x64 | `CFlow-Portable-<v>-x64.exe` | 免安装便携版 |
+| Windows 通用 | `CFlow-Setup-<v>.exe` | 双架构合并安装器 |
 
 - 管理界面免登录（仅监听回环地址，浏览器跨站写由 Origin 校验拦截）。
 - 关闭窗口后服务在**后台继续运行**（托盘图标常驻，默认 `http://127.0.0.1:3050`）；从托盘菜单「退出」才真正结束。端口被占用时自动向后尝试。
-- **在线更新**（issue #11）：启动后与每 6 小时自动检查 GitHub Releases，托盘菜单与「设置 → 软件更新」也可手动检查，能看到当前版本 → 最新版本与更新说明。默认只提示：下载经 sha256 校验，点「重启以更新」才替换程序文件。可在「设置 → 软件更新 → 自动更新」显式开启自动更新（默认关闭）：发现新版本后自动下载、校验并退出重启安装，会中断正在处理的请求。替换前旧文件备份到 `rollback/`，新版起不来自动回滚。`data/`（`ccp.db` + `config.json` + 日志）永不参与更新。断网 / API 限流时静默跳过。Windows 安装版/便携版支持一键重启更新（需发布的 `*-Update-*.zip` 资产）；macOS 未签名不支持原位替换，提供「下载 + Finder 揭示」引导。
-- 桌面版未做代码签名：macOS 从网络下载的安装包**首次打开会被 Gatekeeper 误报「已损坏」**（未签名应用 + 浏览器下载的隔离标记所致，文件本身完好；右键→打开对此无效）。应用拖入「应用程序」后在终端执行一次：
+- **在线更新**：启动后与每 6 小时自动检查 GitHub Releases，托盘菜单与「设置 → 软件更新」也可手动检查，能看到当前版本 → 最新版本与更新说明。默认只提示：下载经 SHA-256 校验，点「重启以更新」才替换程序文件。可在「设置 → 软件更新 → 自动更新」显式开启自动更新（默认关闭）：发现新版本后自动下载、校验并退出重启安装，会中断正在处理的请求。替换前旧文件备份到 `rollback/`，新版起不来自动回滚。`data/`（`ccp.db` + `config.json` + 日志）永不参与更新。断网 / API 限流时静默跳过。Windows 安装版 / 便携版支持一键重启更新（需发布 `*-Update-*.zip` 资产）；macOS 未签名不支持原位替换，提供「下载 + 在 Finder 中显示」引导。
+- 桌面版未做代码签名：macOS 从网络下载的安装包**首次打开会被 Gatekeeper 误报「已损坏」**（未签名应用 + 浏览器下载的隔离标记所致，文件本身完好；右键→打开对此无效）。把应用拖入「应用程序」后，在终端执行一次：
   ```bash
-  xattr -cr "/Applications/CommandCodeGo Manager.app"
+  xattr -cr "/Applications/CFlow.app"
   ```
   再正常打开即可。Windows SmartScreen 可能提示「仍要运行」。
 
@@ -92,7 +100,7 @@
 
 ```bash
 npm --prefix web install && npm run build:web   # 1) Web UI → public/
-npm install && npm run bundle                    # 2) 服务端 → dist/commandcodego-manager.mjs
+npm install && npm run bundle                    # 2) 服务端 → dist/cflow.mjs
 cd desktop && npm install
 npm run dist:mac   # macOS dmg（zip 同步产出，arm64 + x64）
 npm run dist:win   # Windows nsis + portable（x64 + arm64；CI 上原生构建更稳）
@@ -101,40 +109,36 @@ npm run smoke      # 无窗口冒烟：拉起服务并探活（开发验证用�
 
 ### 方式一：Docker（服务器部署）
 
-仓库自带 `Dockerfile` / `docker-compose.yml` / `.dockerignore`，多阶段构建（镜像内编译前端，
-运行层零 npm 依赖，基于 `node:22-alpine`）。
+仓库自带 `Dockerfile` / `docker-compose.yml` / `.dockerignore`。多阶段构建：镜像内编译前端，运行层零 npm 依赖，基于 `node:22-alpine`。
 
-**A. 直接用现成镜像**（推荐；CI 在打 `v*` 标签或手动触发时用原生 runner 构建双架构镜像
-`linux/amd64` + `linux/arm64`，发布到 [Docker Hub](https://hub.docker.com/r/casualness/commandcodego-manager-re)，
-compose 默认拉 `latest`）：
+**A. 直接使用现成镜像**（推荐；CI 在打 `v*` 标签或手动触发时，用原生 runner 构建 `linux/amd64` + `linux/arm64` 双架构镜像，发布到 [Docker Hub](https://hub.docker.com/r/casualness/cflow)，compose 默认拉 `latest`）：
 
 ```bash
-mkdir ccp && cd ccp
-curl -O https://raw.githubusercontent.com/YimoLab/CommandCodeGo-manager-RE/main/docker-compose.yml
+mkdir cflow && cd cflow
+curl -O https://raw.githubusercontent.com/YimoLab/CFlow/main/docker-compose.yml
 # 必改：编辑 CCP_ADMIN_TOKEN 为强随机令牌（管理界面鉴权，见「安全与部署」）
 #   openssl rand -hex 24
 docker compose up -d && docker compose logs -f
 # 升级：docker compose pull && docker compose up -d
 ```
 
-> GHCR 上有一份同内容镜像 `ghcr.io/yimolab/commandcodego-manager-re`，但默认 Private（匿名拉取需在
-> Packages 设置改 Public，或 `docker login ghcr.io`）。Docker Hub 镜像公开，优先用它即可。
+> GHCR 上有一份同内容镜像 `ghcr.io/yimolab/cflow`，但默认 Private（匿名拉取需在 Packages 设置改 Public，或 `docker login ghcr.io`）。Docker Hub 镜像公开，优先用它即可。
 
 **B. 服务器上从源码构建**（改了代码或不想依赖镜像仓库；构建约 1–3 分钟）：
 
 ```bash
-git clone https://github.com/YimoLab/CommandCodeGo-manager-RE.git
-cd CommandCodeGo-manager-RE
+git clone https://github.com/YimoLab/CFlow.git
+cd CFlow
 # 编辑 docker-compose.yml：注释 image: 行，取消注释 build: .
 docker compose up -d --build
 docker compose logs -f
 ```
 
-- 容器内已设 `HOST=0.0.0.0 PORT=3050 CCP_DATA_DIR=/app/data`；compose 端口绑 `0.0.0.0`（公网/局域网直接可达，管理界面由 `CCP_ADMIN_TOKEN` 保护），数据落宿主机 `./data/`（SQLite 库 + config.json），升级重建不丢。
+- 容器内已设 `HOST=0.0.0.0 PORT=3050 CCP_DATA_DIR=/app/data`；compose 的端口绑 `0.0.0.0`（公网 / 局域网直接可达，管理界面由 `CCP_ADMIN_TOKEN` 保护），数据落宿主机 `./data/`（SQLite 库 + `config.json`），升级重建不丢。
 - **「一键导入」在 Docker 下需挂载凭证**：自动检测只看**容器内**的 `~/.commandcode/auth.json`（root 即 `/root/.commandcode/auth.json`），宿主机的凭证默认进不了容器。想出现按钮：先在这台服务器上装好 CLI 并登录（见下节），再在 compose 的 `volumes` 加一行 `- /root/.commandcode:/root/.commandcode:ro`，执行 `docker compose up -d` 重建。非 root 用户挂 `~/.commandcode:/cc-auth:ro` 并在 `environment` 设 `CCP_CLI_AUTH_FILE=/cc-auth/auth.json`。不想折腾就直接用「批量导入」粘贴 `user_*` 密钥，效果相同。
-- 监听地址/端口**不进**管理界面设置（被环境变量固定，设置页已禁改）：对外端口改 compose 的 `ports`；仅需本机 + 反代时可改回 `127.0.0.1:3050:3050`。
+- 监听地址 / 端口**不进**管理界面设置（被环境变量固定，设置页已禁改）：对外端口改 compose 的 `ports`；仅需本机 + 反代时可改回 `127.0.0.1:3050:3050`。
 - 首次配置：浏览器打开管理界面输入 admin token 后配置，或直接编辑宿主机 `./data/config.json` 后 `docker compose restart`（HOST/PORT 不会回写进文件）。
-- 更稳妥的公网形态仍是反代之后 + TLS。反代三要点：`proxy_set_header Host $host`（管理写操作的同源 Origin 校验依赖它）、`proxy_buffering off`（`/v1` SSE 流式）、`keepalive_timeout` ≤ 60s。
+- 更稳妥的公网形态是反代之后 + TLS。反代三要点：`proxy_set_header Host $host`（管理写操作的同源 Origin 校验依赖它）、`proxy_buffering off`（`/v1` SSE 流式）、`keepalive_timeout` ≤ 60s。
 - 升级：方式 A `docker compose pull && docker compose up -d`；方式 B `git pull && docker compose up -d --build`。备份：拷走 `./data/` 即可。
 - **内存 ≤ 1GB 的服务器**：前端构建（vite + echarts）可能 OOM，请走方式 A 直接拉现成镜像，不要在服务器上构建。
 
@@ -188,8 +192,8 @@ npm run build:web
 
 ```bash
 npm install                # 安装 esbuild（devDependency）
-npm run bundle             # 产出 dist/commandcodego-manager.mjs + dist/public/
-node dist/commandcodego-manager.mjs   # data/ 与 public/ 取脚本同级目录
+npm run bundle             # 产出 dist/cflow.mjs + dist/public/
+node dist/cflow.mjs        # data/ 与 public/ 取脚本同级目录
 ```
 
 ### 开发模式
@@ -197,7 +201,7 @@ node dist/commandcodego-manager.mjs   # data/ 与 public/ 取脚本同级目录
 ```bash
 node server.mjs            # 后端 :3050
 cd web && npm run dev      # 前端 :5173，/admin/api 与 /v1 代理到 3050
-npm test                   # 172 个测试（mock 上游，无需真实 key）
+npm test                   # 176 个测试（mock 上游，无需真实 key）
 ```
 
 ## 接入 harness
@@ -310,11 +314,11 @@ Windows 设备身份**——CPU / 内存 / 时区 / MAC / MachineGuid / 主机�
 | 键 | 默认 | 说明 |
 |---|---|---|
 | `port` | `3050` | 监听端口（env `PORT`） |
-| `host` | `127.0.0.1` | 监听地址（env `HOST`）；改 `0.0.0.0`/局域网 IP 即对局域网开放代理与管理界面（桌面版同样生效，见「安全与部署」） |
+| `host` | `127.0.0.1` | 监听地址（env `HOST`）；改 `0.0.0.0` / 局域网 IP 即对局域网开放代理与管理界面（桌面版同样生效，见「安全与部署」） |
 | `apiBase` | `https://api.commandcode.ai` | 上游地址（env `CC_API_BASE`） |
 | `apiPrefix` | `alpha` | 上游路由前缀（env `CC_API_PREFIX`）；1.53.1 用 `alpha`，1.95.0 起官方 CLI 改走 `v1` |
 | `clientVersion` | `1.96.2` | 对外自报的 CLI 版本（env `CC_CLIENT_VERSION`），过上游最低版本闸门；信封形状仍为 1.53.1 |
-| `projectSlug` | `cc-proxy` | x-project-slug（env `PROJECT_SLUG`） |
+| `projectSlug` | `cflow` | x-project-slug（env `PROJECT_SLUG`） |
 | `apiKey` | 空 | 上游 key 兜底：请求不带凭据时使用（env 无，仅配置） |
 | `logFile` / `logLevel` | 空 / `info` | 日志文件与级别（env `LOG_FILE`） |
 | `useProviderModels` | `true` | 动态拉取模型列表（env `CC_USE_PROVIDER_MODELS`） |
@@ -349,7 +353,7 @@ Windows 设备身份**——CPU / 内存 / 时区 / MAC / MachineGuid / 主机�
 - **管理 API 鉴权（按部署形态）**：
   - 裸 Node / 桌面版：免登录（仅回环默认），写操作由同源 Origin 校验挡跨站请求（CSRF）。
   - Docker / 公网：设 `CCP_ADMIN_TOKEN` 环境变量后，管理界面与 `/admin/api/*` 要求 `Authorization: Bearer <token>`（浏览器首次打开会弹令牌输入；SSE 日志流用 `?token=`）。docker-compose 模板已带此配置，**公网部署必须改成强随机值**（`openssl rand -hex 24`），保留模板默认值 `change-me` 时启动日志会持续告警。仅设该变量才启用鉴权，不影响裸跑。
-- **默认只听 `127.0.0.1`**（裸 Node / 桌面）：把 `host` 改成 `0.0.0.0`/局域网 IP 后，代理与管理界面随监听地址一起对网络开放（桌面版自 v0.2.4 起跟随此配置，启动日志有醒目告警）——仅部署在受信网络；公网暴露请置于反向代理之后加 TLS 与访问控制。写操作有同源 Origin 校验挡浏览器跨站请求（CSRF）：局域网设备用 `http://<本机IP>:<端口>` 打开管理页可正常操作，第三方网站发起的写请求返回 403。
+- **默认只听 `127.0.0.1`**（裸 Node / 桌面）：把 `host` 改成 `0.0.0.0` / 局域网 IP 后，代理与管理界面随监听地址一起对网络开放（桌面版同样跟随此配置，启动日志有醒目告警）——仅部署在受信网络；公网暴露请置于反向代理之后加 TLS 与访问控制。写操作有同源 Origin 校验挡浏览器跨站请求（CSRF）：局域网设备用 `http://<本机IP>:<端口>` 打开管理页可正常操作，第三方网站发起的写请求返回 403。
 - **客户端密钥（`sk-ccp-*`）只存哈希**；设置接口不回显任何明文密钥（`apiKey` 只报有无）。
 - **日志与界面不落消息正文**，密钥一律掩码显示。
 

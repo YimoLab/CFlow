@@ -1,7 +1,7 @@
 {
-  "name": "commandcodego-manager-desktop",
-  "productName": "CommandCodeGo Manager",
-  "version": "0.1.6",
+  "name": "cflow-desktop",
+  "productName": "CFlow",
+  "version": "0.1.7",
   "description": "Command Code 订阅反代桌面版(服务 + 管理界面)",
   "private": true,
   "main": "main.cjs",
@@ -17,8 +17,8 @@
     "electron-builder": "^25.1.8"
   },
   "build": {
-    "appId": "ai.commandcodego.manager.desktop",
-    "productName": "CommandCodeGo Manager",
+    "appId": "ai.cflow.manager.desktop",
+    "productName": "CFlow",
     "asar": true,
     "directories": {
       "output": "../release",
@@ -31,8 +31,8 @@
     ],
     "extraResources": [
       {
-        "from": "../dist/commandcodego-manager.mjs",
-        "to": "commandcodego-manager.mjs"
+        "from": "../dist/cflow.mjs",
+        "to": "cflow.mjs"
       },
       {
         "from": "../public",
@@ -49,6 +49,7 @@
     ],
     "mac": {
       "category": "public.app-category.developer-tools",
+      "icon": "build/icon.icns",
       "target": [
         {
           "target": "dmg",
@@ -69,6 +70,7 @@
       "darkModeSupport": true
     },
     "win": {
+      "icon": "build/icon.ico",
       "target": [
         "nsis",
         "portable"
@@ -76,13 +78,18 @@
     },
     "nsis": {
       "artifactName": "${productName}-Setup-${version}-${arch}.${ext}",
+      "installerIcon": "build/icon.ico",
+      "uninstallerIcon": "build/icon.ico",
       "oneClick": false,
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
-      "shortcutName": "CommandCodeGo Manager"
+      "shortcutName": "CFlow"
     },
     "portable": {
       "artifactName": "${productName}-Portable-${version}-${arch}.${ext}"
+    },
+    "dmg": {
+      "icon": "build/icon.icns"
     }
   }
 }

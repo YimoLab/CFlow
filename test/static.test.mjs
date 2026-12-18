@@ -14,6 +14,7 @@ test('static:GET / 返回 index.html;未知路径 SPA fallback;资源型 404 不
   mkdirSync(join(workdir, 'public', 'assets'), { recursive: true });
   writeFileSync(join(workdir, 'public', 'index.html'), '<!doctype html><title>ccp-ui</title>');
   writeFileSync(join(workdir, 'public', 'assets', 'app-12345678.js'), '// bundle');
+  writeFileSync(join(workdir, 'public', 'site.webmanifest'), '{"name":"ccp"}');
 
   const mock = await startMockUpstream();
   const proxy = await startProxy({ upstreamPort: mock.port, cwd: workdir });
@@ -30,6 +31,9 @@ test('static:GET / 返回 index.html;未知路径 SPA fallback;资源型 404 不
     // 静态资产命中 + 不存在的资源型路径不回退(404 走 API 兜底 JSON)
     const asset = await proxy.get('/assets/app-12345678.js');
     assert.equal(asset.status, 200);
+    const manifest = await proxy.get('/site.webmanifest');
+    assert.equal(manifest.status, 200);
+    assert.match(manifest.headers.get('content-type') ?? '', /^application\/manifest\+json/);
     assert.equal((await proxy.get('/assets/nope-99999999.js')).status, 404);
 
     // 目录穿越被拒

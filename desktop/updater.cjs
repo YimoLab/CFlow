@@ -20,7 +20,7 @@ const path = require('node:path');
 const { Readable } = require('node:stream');
 const { pipeline } = require('node:stream/promises');
 
-const RELEASE_REPO = 'YimoLab/CommandCodeGo-manager-RE';
+const RELEASE_REPO = 'YimoLab/CFlow';
 const API_LATEST = `https://api.github.com/repos/${RELEASE_REPO}/releases/latest`;
 const RELEASE_PAGE = `https://github.com/${RELEASE_REPO}/releases/latest`;
 const CHECK_INTERVAL_MS = 6 * 60 * 60 * 1000; // 自动检查间隔:6h(未认证限额 60 次/h,绰绰有余)
@@ -66,7 +66,7 @@ function compareVersions(a, b) {
  *  (跑 Setup /S /D);'portable' 免安装(用 Update zip 覆盖,不写注册表)。
  *  返回 null 表示该 release 没有适配资产(早期 release 没有 Update zip)。 */
 function pickAsset(release, platform, arch, productName, installForm = 'portable') {
-  const pn = String(productName || 'CommandCodeGo Manager').replace(/ /g, '.');
+  const pn = String(productName || 'CFlow').replace(/ /g, '.');
   const esc = pn.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   const assets = Array.isArray(release?.assets) ? release.assets : [];
   const find = re => {
@@ -180,7 +180,7 @@ function createUpdater(ctx) {
 
   const currentVersion = app.getVersion();
   const platform = process.platform;
-  const productName = 'CommandCodeGo Manager';
+  const productName = 'CFlow';
   const installDir = app.isPackaged ? path.dirname(process.execPath) : '';
   const isNsisInstall = !!(installDir && existsSync(path.join(installDir, `Uninstall ${productName}.exe`)));
   // 一键重启更新:仅打包后的 Windows(安装/便携均可);macOS 未签名不支持原位替换

@@ -1,4 +1,4 @@
-// CommandCodeGo Manager 桌面版主进程(Electron)。
+// CFlow 桌面版主进程(Electron)。
 // 职责:单实例 → 端口扫描 → 以子进程(ELECTRON_RUN_AS_NODE)
 // 启动反代服务(esbuild 单文件 bundle)→ 等 /health → 打开管理界面窗口 + 托盘常驻。
 // 服务与界面代码与命令行版完全同一份产物,桌面壳只做进程管理与窗口。
@@ -11,13 +11,13 @@ const path = require('node:path');
 const { createUpdater } = require('./updater.cjs');
 
 const isSmoke = process.argv.includes('--smoke');
-const PRODUCT = 'CommandCodeGo Manager';
+const PRODUCT = 'CFlow';
 
 // ── 路径 ────────────────────────────────────────────────────
 const dataDir = path.join(app.getPath('userData'), 'data');
 const serverBundle = app.isPackaged
-  ? path.join(process.resourcesPath, 'commandcodego-manager.mjs')
-  : path.join(__dirname, '..', 'dist', 'commandcodego-manager.mjs');
+  ? path.join(process.resourcesPath, 'cflow.mjs')
+  : path.join(__dirname, '..', 'dist', 'cflow.mjs');
 const iconPath = app.isPackaged
   ? path.join(process.resourcesPath, 'icon.png')
   : path.join(__dirname, 'build', 'icon.png');
@@ -125,17 +125,18 @@ let win = null;
 let tray = null;
 // 启动 splash:内联 data: URL,零网络零磁盘,窗口创建即显示。
 // 视觉与正式界面同底色(#f3f5f9 + teal 品牌色),服务就绪换页不跳变。
+// 品牌图与 docs/logo-black/logo.svg 保持一致（内联以免 splash 额外读盘）。
+const SPLASH_LOGO = "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1254 1254'><rect x='45' y='55' width='1161' height='1157' rx='250' fill='#000'/><path fill='#fff' d='M864 337 C795 277 716 247 628 247 A394 392 0 1 0 628 1031 Q771 1031 874 930 L790 844 Q720 903 628 903 A262 263 0 1 1 628 377 Q710 377 770 430 Z'/><path fill='#29f6be' d='M597 435 H734 L1000 643 734 850 H597 L840 643 Z'/></svg>";
 const SPLASH_URL = 'data:text/html;charset=utf-8,' + encodeURIComponent(
   '<!doctype html><meta charset="utf-8"><style>' +
   'html{background:#f3f5f9;overflow:hidden}' +
   '.wrap{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;font:500 13px -apple-system,"PingFang SC",sans-serif;color:#51607a}' +
-  '.logo{width:52px;height:52px;border-radius:14px;background:linear-gradient(135deg,#0d9488,#0284c7);display:flex;align-items:center;justify-content:center;box-shadow:0 8px 24px rgba(13,148,136,.25)}' +
-  '.logo svg{width:26px;height:26px}' +
+  '.logo{width:52px;height:52px;border-radius:14px;display:block;box-shadow:0 8px 24px rgba(0,0,0,.22)}' +
   '.spin{width:22px;height:22px;border-radius:50%;border:2.5px solid #c9d3e2;border-top-color:#0d9488;animation:r .8s linear infinite}' +
   '@keyframes r{to{transform:rotate(360deg)}}' +
   '</style><div class="wrap">' +
-  '<div class="logo"><svg viewBox="0 0 32 32" fill="none"><path d="M8 12l5 4-5 4" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M16 21h8" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/></svg></div>' +
-  '<div>CommandCodeGo Manager</div><div class="spin"></div><div>服务启动中…</div>' +
+  '<img class="logo" alt="" src="data:image/svg+xml,' + encodeURIComponent(SPLASH_LOGO) + '">' +
+  '<div>CFlow</div><div class="spin"></div><div>服务启动中…</div>' +
   '</div>');
 
 function createWindow() {

@@ -37,7 +37,7 @@ jobs:
           npm --prefix web ci || npm --prefix web install
           npm run build:web
 
-      # 2) 服务端单文件 bundle(产物 dist/commandcodego-manager.mjs)
+      # 2) 服务端单文件 bundle(产物 dist/cflow.mjs)
       - name: Bundle server
         run: |
           npm ci || npm install
@@ -72,7 +72,7 @@ jobs:
           foreach ($arch in 'x64', 'arm64') {
             $src = if ($arch -eq 'x64') { 'release/win-unpacked' } else { "release/win-$arch-unpacked" }
             if (Test-Path $src) {
-              $dst = "release/CommandCodeGo.Manager-Update-$v-$arch.zip"
+              $dst = "release/CFlow-Update-$v-$arch.zip"
               # Compress-Archive 对非 ASCII 条目名(使用说明.txt)不写 UTF-8 标志,
               # Windows PowerShell 5.1 的 Expand-Archive 解出来文件名乱码;
               # ZipFile 显式 UTF-8 条目编码会带上语言标志,任意代码页下都正确

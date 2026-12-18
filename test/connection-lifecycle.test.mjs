@@ -143,7 +143,7 @@ test('启动横幅打出 keepAliveTimeout，便于与反代配置对齐', async 
     const logs = s.proxy.logs();
     assert.ok(/keepAliveTimeout[":\s]+65000ms/.test(logs),
       '启动横幅必须打出 keepAliveTimeout。实际：\n' +
-      logs.split('\n').filter(l => l.includes('CC Proxy started')).join('\n'));
+      logs.split('\n').filter(l => l.includes('CFlow started')).join('\n'));
     assert.ok(logs.includes('反代侧 keepalive_timeout 必须小于它'),
       '必须提示反代侧的对应设置，否则这个值没有可操作性');
   } finally { await s.close(); }

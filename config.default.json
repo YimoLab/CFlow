@@ -4,7 +4,7 @@
   "apiBase": "https://api.commandcode.ai",
   "apiPrefix": "alpha",
   "clientVersion": "1.96.2",
-  "projectSlug": "cc-proxy",
+  "projectSlug": "cflow",
   "apiKey": "",
   "logFile": "",
   "logLevel": "info",
