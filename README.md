@@ -135,7 +135,7 @@ docker compose logs -f
 - 监听地址 / 端口**不进**管理界面设置（被环境变量固定，设置页已禁改）：对外端口改 compose 的 `ports`；仅需本机 + 反代时可改回 `127.0.0.1:3050:3050`。
 - 首次配置：浏览器打开管理界面输入 admin token 后配置，或直接编辑宿主机 `./data/config.json` 后 `docker compose restart`（HOST/PORT 不会回写进文件）。
 - 更稳妥的公网形态是反代之后 + TLS。反代三要点：`proxy_set_header Host $host`（管理写操作的同源 Origin 校验依赖它）、`proxy_buffering off`（`/v1` SSE 流式）、`keepalive_timeout` ≤ 60s。
-- 升级：方式 A `docker compose pull && docker compose up -d`；方式 B `git pull && docker compose up -d --build`。备份：拷走 `./data/` 即可。
+- 升级：方式 A `docker compose pull && docker compose up -d`；方式 B `git pull && docker compose up -d --build`。管理界面会自动检查 GitHub 最新版本并在顶部/设置页提示（只提示、不自动更新，按上述命令手动更新镜像即可）。备份：拷走 `./data/` 即可。
 - **内存 ≤ 1GB 的服务器**：前端构建（vite + echarts）可能 OOM，请走方式 A 直接拉现成镜像，不要在服务器上构建。
 
 <details>

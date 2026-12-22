@@ -53,6 +53,8 @@ export async function api<T = unknown>(path: string, opts: { method?: string; bo
 // ── 契约类型(与 src/admin/api.mjs 对应) ────────────────────
 export interface Overview {
   version: string;
+  /** 部署形态:官方镜像为 docker(显示手动更新提示),其他为 node */
+  deployment: 'docker' | 'node';
   startedAt: number;
   uptimeSec: number;
   host: string;
@@ -181,6 +183,17 @@ export const pinAccount = (id: number | null) =>
     { method: 'POST', body: { id } });
 
 export const fetchOverview = () => api<Overview>('/admin/api/overview');
+export interface UpdateCheckResult {
+  currentVersion: string;
+  latestVersion: string | null;
+  hasUpdate: boolean;
+  releaseUrl: string | null;
+  notes: string | null;
+  publishedAt: string | null;
+  checkedAt: number;
+  error: string | null;
+}
+export const fetchUpdateCheck = (force = false) => api<UpdateCheckResult>(`/admin/api/update-check${force ? '?force=1' : ''}`);
 export const fetchLogs = (qs = '') => api<{ rows: RequestRow[]; total: number }>(`/admin/api/logs${qs}`);
 export const fetchUsage = (qs = '') => api<{ rows: UsageRow[] }>(`/admin/api/usage${qs}`);
 export const fetchUpstreamKeys = () => api<{ rows: UpstreamKey[] }>('/admin/api/upstream-keys');

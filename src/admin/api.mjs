@@ -25,6 +25,7 @@ import { accountUsageSnapshot, refreshAccountUsage, pinAccount } from '../protoc
 import { clearWindowBlock } from '../protocol/window-state.mjs';
 import { DEVICE_PROFILE, slugifyProjectPath } from '../protocol/fingerprint.mjs';
 import { MODELS } from '../protocol/models.mjs';
+import { createReleaseChecker, deploymentKind } from '../release-check.mjs';
 
 // 版本号:bundle 打包时由 esbuild define 内联(scripts/bundle.mjs);
 // 开发态与容器运行态读根 package.json(Dockerfile 已将其拷入 /app),失败退 'unknown'。
@@ -32,6 +33,7 @@ const APP_VERSION = process.env.CCP_APP_VERSION ?? (() => {
   try { return JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf-8')).version; }
   catch { return 'unknown'; }
 })();
+const releaseChecker = createReleaseChecker({ currentVersion: APP_VERSION });
 
 const startedAt = Date.now();
 
@@ -87,6 +89,7 @@ export function createAdminApi({ getInflight = () => 0 } = {}) {
       const clients = await listClientKeys();
       return end(res, 200, {
         version: APP_VERSION,
+        deployment: deploymentKind(),
         startedAt, uptimeSec: Math.round((Date.now() - startedAt) / 1000),
         host: CFG.host, port: CFG.port, apiBase: CFG.apiBase,
         zdr: !!CFG.zdr,
@@ -101,6 +104,11 @@ export function createAdminApi({ getInflight = () => 0 } = {}) {
         modelCount: MODELS.length,
         drift: { ...driftStatus },
       });
+    }
+
+    // ── 版本更新检查(Docker 部署的手动更新提示;只读,不自动更新) ──
+    if (req.method === 'GET' && path === '/update-check') {
+      return end(res, 200, await releaseChecker.check(url.searchParams.get('force') === '1'));
     }
 
     // ── 日志 ──

@@ -1,9 +1,10 @@
 // 设置(Phase 3.4):config 分组编辑(服务/上游/日志/安全)+ admin token 轮换 + 只读环境信息卡。
 // 数字字段在表单里保留字符串,保存时再解析;校验不通过禁用保存。
 import { useEffect, useMemo, useState } from 'react';
-import { fetchSettings, putSettings, type Settings } from '../api';
+import { fetchOverview, fetchSettings, putSettings, type Settings } from '../api';
 import { desktop } from '../desktop';
 import { UpdateCard } from '../components/UpdateCard';
+import { DockerUpdateCard } from '../components/DockerUpdateCard';
 import {
   Badge, Button, Card, CardBody, CardHeader, Dialog, Field, Input, Loading, SelectMenu, toast,
 } from '../ui';
@@ -83,6 +84,13 @@ export function Settings() {
   const [savedTitlebar, setSavedTitlebar] = useState('auto');
   const [restartAsk, setRestartAsk] = useState(false);
   const [restarting, setRestarting] = useState(false);
+  const [dockerDeployment, setDockerDeployment] = useState(false);
+
+  useEffect(() => {
+    let alive = true;
+    fetchOverview().then(o => { if (alive) setDockerDeployment(o.deployment === 'docker'); }).catch(() => {});
+    return () => { alive = false; };
+  }, []);
 
   useEffect(() => {
     let alive = true;
@@ -224,12 +232,16 @@ export function Settings() {
       </div>
 
       <div className="grid gap-4 lg:grid-cols-2">
-        {/* ── 软件更新(仅桌面版,桥不存在则整卡退隐) ── */}
-        {desktop && (
+        {/* ── 软件更新(桌面版走 Electron 桥;Docker 部署只提示手动更新镜像) ── */}
+        {desktop ? (
           <div className="lg:col-span-2">
             <UpdateCard />
           </div>
-        )}
+        ) : dockerDeployment ? (
+          <div className="lg:col-span-2">
+            <DockerUpdateCard />
+          </div>
+        ) : null}
 
         {/* ── 窗口标题栏风格(仅非 macOS 桌面端;macOS 保持系统原生标题栏,不出现此项) ── */}
         {TITLEBAR_SUPPORTED && (

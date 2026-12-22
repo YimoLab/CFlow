@@ -11,7 +11,8 @@ RUN npm run build
 # 服务端零 npm 依赖(纯 Node 标准库,node:sqlite 需 >=22.5),无需 npm install
 FROM node:22-alpine
 WORKDIR /app
-ENV HOST=0.0.0.0 PORT=3050 CCP_DATA_DIR=/app/data
+# CCP_DEPLOYMENT=docker:管理界面据此显示「Docker 部署手动更新镜像」的版本提示
+ENV HOST=0.0.0.0 PORT=3050 CCP_DATA_DIR=/app/data CCP_DEPLOYMENT=docker
 COPY server.mjs config.default.json package.json ./
 COPY src/ ./src/
 COPY --from=webbuild /app/public ./public

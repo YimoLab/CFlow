@@ -55,6 +55,14 @@ test('admin:overview 返回运行状态/今日统计/密钥计数', async () => 
   } finally { await s.close(); }
 });
 
+test('admin:overview 带 deployment 标记,供 Docker 部署显示手动更新提示', async () => {
+  const s = await setup({ env: { CCP_DEPLOYMENT: 'docker' } });
+  try {
+    const json = await (await s.proxy.get('/admin/api/overview')).json();
+    assert.equal(json.deployment, 'docker');
+  } finally { await s.close(); }
+});
+
 test('admin:上游 key CRUD + 掩码;绑定守卫;客户端 key 创建并可用', async () => {
   const s = await setup();
   try {

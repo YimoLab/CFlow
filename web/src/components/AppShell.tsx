@@ -7,7 +7,7 @@ import {
   LayoutDashboard, ScrollText, BarChart3, Boxes, KeyRound, Fingerprint, Settings, Users, ArrowUpCircle, X,
   PanelLeftClose, PanelLeftOpen,
 } from 'lucide-react';
-import { fetchOverview, setAdminToken, type ApiError, type Overview } from '../api';
+import { fetchOverview, fetchUpdateCheck, setAdminToken, type ApiError, type Overview, type UpdateCheckResult } from '../api';
 import { desktop, type DesktopUpdateState } from '../desktop';
 import { ThemeToggle, toast } from '../ui';
 import { TitleBar, resolveTitlebarChrome } from './TitleBar';
@@ -151,6 +151,40 @@ function UpdateBanner() {
       </button>
       <button
         onClick={() => { localStorage.setItem(DISMISS_KEY, st!.latestVersion!); setDismissed(st!.latestVersion!); }}
+        className="ml-auto shrink-0 rounded p-1 text-txt3 transition-colors hover:bg-panel2 hover:text-txt" title="本次忽略">
+        <X size={13} />
+      </button>
+    </div>
+  );
+}
+
+// Docker 部署的版本更新提示条:容器不能自动更新,只提示并在设置页给出手动更新命令。
+const DOCKER_DISMISS_KEY = 'ccp-docker-update-dismissed';
+function DockerUpdateBanner() {
+  const navigate = useNavigate();
+  const [st, setSt] = useState<UpdateCheckResult | null>(null);
+  const [dismissed, setDismissed] = useState(() => localStorage.getItem(DOCKER_DISMISS_KEY) ?? '');
+  useEffect(() => {
+    let alive = true;
+    const load = () => fetchUpdateCheck().then(s => { if (alive) setSt(s); }).catch(() => {});
+    load();
+    const timer = setInterval(load, 30 * 60 * 1000);
+    return () => { alive = false; clearInterval(timer); };
+  }, []);
+  const show = st?.hasUpdate && st.latestVersion && st.latestVersion !== dismissed;
+  if (!show) return null;
+  return (
+    <div className="flex h-9 shrink-0 items-center gap-2 border-b border-accent/25 bg-accent-dim px-5 text-xs text-txt">
+      <ArrowUpCircle size={14} className="shrink-0 text-accent" />
+      <span className="truncate">发现新版本 <span className="tnum font-semibold">v{st!.latestVersion}</span>
+        (当前 v{st!.currentVersion}),Docker 部署请手动更新镜像</span>
+      <button
+        onClick={() => navigate('/settings')}
+        className="ml-1 shrink-0 rounded border border-accent/40 px-2 py-0.5 font-medium text-accent transition-colors hover:bg-accent/10">
+        查看更新方法
+      </button>
+      <button
+        onClick={() => { localStorage.setItem(DOCKER_DISMISS_KEY, st!.latestVersion!); setDismissed(st!.latestVersion!); }}
         className="ml-auto shrink-0 rounded p-1 text-txt3 transition-colors hover:bg-panel2 hover:text-txt" title="本次忽略">
         <X size={13} />
       </button>
@@ -316,6 +350,7 @@ export function AppShell() {
         </header>
 
         {desktop && <UpdateBanner />}
+        {!desktop && ov?.deployment === 'docker' && <DockerUpdateBanner />}
 
         <main className="min-h-0 flex-1 overflow-y-auto p-5">
           <div className="mx-auto max-w-6xl">
