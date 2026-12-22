@@ -132,6 +132,7 @@ aside.w-52 > div:first-child {
   gap: 12px;
   padding: 0 20px;
   border-bottom: 1px solid var(--border);
+  transition: padding var(--t) var(--ease), gap var(--t) var(--ease);
 }
 
 aside.w-52 > div:first-child > .brand-gradient {
@@ -181,7 +182,7 @@ aside.w-52 > nav a {
   font-size: 14px;
   font-weight: 500;
   color: var(--ink);
-  transition: background-color var(--t) var(--ease), color var(--t) var(--ease);
+  transition: background-color var(--t) var(--ease), color var(--t) var(--ease), padding var(--t) var(--ease), gap var(--t) var(--ease);
 }
 
 aside.w-52 > nav a[aria-current='page'] {
@@ -302,8 +303,8 @@ aside.w-52[data-collapsed='true'] + div {
 }
 
 aside.w-52[data-collapsed='true'] > div:first-child {
-  padding: 0;
-  justify-content: center;
+  padding: 0 15px;
+  gap: 0;
 }
 
 aside.w-52[data-collapsed='true'] > nav {
@@ -312,9 +313,8 @@ aside.w-52[data-collapsed='true'] > nav {
 }
 
 aside.w-52[data-collapsed='true'] > nav a {
-  justify-content: center;
   gap: 0;
-  padding: 0;
+  padding: 0 19px;
 }
 
 aside.w-52 + div {

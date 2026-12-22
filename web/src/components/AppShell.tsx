@@ -248,11 +248,16 @@ export function AppShell() {
         id="app-sidebar"
         data-collapsed={sidebarCollapsed ? 'true' : 'false'}
         style={sidebarCollapsed ? { width: 72 } : undefined}
-        className="flex w-52 shrink-0 flex-col border-r border-line bg-panel transition-[width] duration-200"
+        className="flex w-52 shrink-0 flex-col whitespace-nowrap border-r border-line bg-panel transition-[width] duration-[var(--t)] ease-[var(--ease)]"
       >
-        <div className={`flex items-center py-5 ${sidebarCollapsed ? 'justify-center px-0' : 'gap-3 px-4'}`}>
+        <div className="flex items-center gap-3 overflow-hidden py-5">
           <img src="/logo.svg" alt="" className="h-10 w-10 shrink-0 rounded-xl shadow-md" />
-          <div className={sidebarCollapsed ? 'hidden' : undefined}>
+          <div
+            aria-hidden={sidebarCollapsed}
+            className={`min-w-0 overflow-hidden transition-[max-width,opacity] duration-[var(--t)] ease-[var(--ease)] ${
+              sidebarCollapsed ? 'max-w-0 opacity-0' : 'max-w-40 opacity-100'
+            }`}
+          >
             <div className="text-[15px] font-extrabold leading-tight tracking-wide text-txt">CFlow</div>
             <div className="text-[10px] leading-tight text-txt3">Command Code 订阅反代</div>
           </div>
@@ -267,7 +272,7 @@ export function AppShell() {
                   <NavLink key={to} to={to} end={end} title={sidebarCollapsed ? label : undefined}
                     aria-label={sidebarCollapsed ? label : undefined}
                     className={({ isActive }) =>
-                      `relative flex items-center ${sidebarCollapsed ? 'justify-center px-0' : 'gap-2.5 px-3'} rounded-lg py-2 text-sm transition-all duration-150 active:scale-[0.98] ${
+                      `relative flex items-center rounded-lg py-2 text-sm transition-all duration-150 active:scale-[0.98] ${
                         isActive ? 'bg-accent-dim font-semibold text-accent' : 'text-txt2 hover:bg-panel2 hover:text-txt'}`}>
                     {({ isActive }) => (<>
                       {isActive && <span className="brand-gradient absolute left-0 top-1/2 h-5 w-[3px] -translate-y-1/2 rounded-full" />}
