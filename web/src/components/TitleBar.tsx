@@ -73,8 +73,8 @@ function MacFullscreenGlyph({ exit }: { exit?: boolean }) {
     <svg className="ccp-traffic__glyph" width="10" height="10" viewBox="0 0 10 10" aria-hidden="true">
       {exit ? (
         <>
-          <path d="M9 1H2L9 8z" fill="currentColor" />
-          <path d="M1 9h7L1 2z" fill="currentColor" />
+          <path d="M5 0.8V4.5H0.8z" fill="currentColor" />
+          <path d="M9.2 5.1H5.1V9.2z" fill="currentColor" />
         </>
       ) : (
         <>
