@@ -40,6 +40,11 @@ export function UpdateCard() {
     try { await fn(); } catch (e) { toast('err', (e as Error).message || '操作失败'); }
     finally { setBusy(false); }
   };
+  const checkNow = call(async () => {
+    const next = await d.checkUpdate();
+    setSt(next);
+    if (next.status === 'uptodate') toast('ok', `当前已是最新版本${next.latestVersion ? ` v${next.latestVersion}` : ''}`);
+  });
 
   const status = st?.status ?? 'idle';
   const hasNew = ['available', 'downloading', 'ready'].includes(status);
@@ -58,7 +63,7 @@ export function UpdateCard() {
               : st?.latestVersion ? <span className={`tnum font-semibold ${hasNew ? 'text-accent' : 'text-ok'}`}>v{st.latestVersion}</span>
                 : <span className="text-txt3">尚未检查</span>}
           </span>
-          {status === 'uptodate' && <Badge kind="ok">已是最新</Badge>}
+          {status === 'uptodate' && <Badge kind="ok">已是最新版本</Badge>}
         </div>
 
         {/* 自动更新开关(默认关;自动重启会打断正在处理的请求) */}
@@ -112,7 +117,7 @@ export function UpdateCard() {
         {/* 动作区 */}
         <div className="flex flex-wrap items-center gap-2">
           {(status === 'idle' || status === 'uptodate' || status === 'checking') && (
-            <Button size="sm" loading={busy || status === 'checking'} onClick={call(() => d.checkUpdate())}>检查更新</Button>
+            <Button size="sm" loading={busy || status === 'checking'} onClick={checkNow}>检查更新</Button>
           )}
           {status === 'available' && (asset?.url
             ? <>

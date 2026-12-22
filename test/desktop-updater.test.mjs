@@ -168,6 +168,31 @@ test('状态机:手动检查失败 → error 回显给界面(不弹系统对话�
   } finally { h.restore(); }
 });
 
+test('状态机:手动检查无新版 → uptodate,不报错', async () => {
+  const rel = releaseJson('0.1.8');
+  const h = stubUpdater({ version: '0.1.8', fetchImpl: async () => new Response(JSON.stringify(rel), { headers: { 'content-type': 'application/json' } }) });
+  try {
+    const s1 = await h.upd.check(true);
+    assert.equal(s1.status, 'uptodate');
+    assert.equal(s1.latestVersion, '0.1.8');
+    assert.equal(s1.error, null);
+  } finally { h.restore(); }
+});
+
+test('状态机:手动检查遇 GitHub API 限流 → 给出可理解的限流提示', async () => {
+  const h = stubUpdater({
+    fetchImpl: async () => new Response(
+      JSON.stringify({ message: 'API rate limit exceeded for 31.59.133.184.' }),
+      { status: 403, headers: { 'content-type': 'application/json' } },
+    ),
+  });
+  try {
+    const s1 = await h.upd.check(true);
+    assert.equal(s1.status, 'idle');
+    assert.match(s1.error, /检查更新失败:GitHub API 限流/);
+  } finally { h.restore(); }
+});
+
 test('状态机:发现新版 → available 且选中本机资产;回调用于托盘气泡', { skip: process.platform === 'linux' }, async () => {
   let seen = null;
   const rel = releaseJson('0.2.15');

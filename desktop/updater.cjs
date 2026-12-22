@@ -247,7 +247,14 @@ function createUpdater(ctx) {
         signal: ac.signal,
         headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'ccp-desktop-updater' },
       });
-      if (!r.ok) throw new Error(`HTTP ${r.status}`);
+      if (!r.ok) {
+        let detail = '';
+        try { detail = String((await r.json())?.message ?? ''); } catch { /* 非 JSON 响应 */ }
+        if (r.status === 403 && (/rate limit/i.test(detail) || r.headers.get('x-ratelimit-remaining') === '0')) {
+          throw new Error('GitHub API 限流，请稍后再试（HTTP 403）');
+        }
+        throw new Error(`HTTP ${r.status}`);
+      }
       return await r.json();
     } finally { clearTimeout(t); }
   }
