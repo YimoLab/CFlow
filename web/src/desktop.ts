@@ -18,9 +18,20 @@ export interface DesktopUpdateState {
   updatedTo?: string;      // 仅一次性广播:更新后首次健康启动
 }
 
+/** 当前窗口的标题栏方案:仅 Windows/非 macOS 自绘('windows' | 'mac');macOS 用系统原生 'native' */
+export type WindowChrome = 'windows' | 'mac' | 'native';
+export interface DesktopWindowState { maximized: boolean; fullscreen: boolean; }
+
 export interface CcpDesktop {
   isDesktop: true;
   platform: string;
+  windowChrome: WindowChrome;
+  windowMinimize(): void;
+  windowToggleMaximize(): void;
+  windowClose(): void;
+  getWindowState(): Promise<DesktopWindowState>;
+  onWindowState(cb: (s: DesktopWindowState) => void): () => void;
+  restartApp(): Promise<void>;
   getUpdateState(): Promise<DesktopUpdateState>;
   checkUpdate(): Promise<DesktopUpdateState>;
   downloadUpdate(): Promise<DesktopUpdateState>;

@@ -48,6 +48,7 @@ export function defaults() {
     adminTokenHash: '',           // [已废弃 H1]管理界面已取消 token;键仅为兼容旧配置文件保留,不再使用
     allowDirectUpstreamKey: true, // 是否放行 user_* 上游密钥直通(参考项目的用法),关闭后只认 sk-ccp-*
     logRetentionDays: 30,         // 请求日志保留天数,定时清理
+    titlebarStyle: 'auto',        // 桌面版窗口标题栏: auto/windows → Windows 自绘(右上角按钮);mac → 仿 macOS 交通灯(仅非 macOS 生效;macOS 保持系统原生标题栏)
   };
 }
 

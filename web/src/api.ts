@@ -99,6 +99,8 @@ export interface Settings {
   logFile?: string; logLevel?: string; zdr?: boolean; useProviderModels?: boolean;
   modelRefreshIntervalMs?: number; accountUsageRefreshMs?: number; allowDirectUpstreamKey?: boolean; logRetentionDays?: number;
   emptySystemPlaceholder?: boolean; dataDir?: string;
+  /** 桌面版标题栏风格(仅非 macOS 生效):auto/windows → Windows 自绘;mac → 仿 macOS 交通灯 */
+  titlebarStyle?: string;
   /** 被环境变量固定的键(容器部署的 HOST/PORT 等):改配置文件不生效,UI 应禁改 */
   envPinned?: string[];
 }

@@ -1,6 +1,6 @@
 // App Shell:左侧导航 + 顶栏运行状态(轮询 /overview,15s)。
-// H2:顶栏为窗口拖动区(macOS hiddenInset 无系统标题栏,Web 侧提供 drag);
-// 顶栏内的交互控件(主题切换)需显式 no-drag 才可点击。
+// 非 macOS 桌面端由主进程去掉系统边框,页面顶部渲染自绘标题栏(见 TitleBar);
+// 顶栏与标题栏内的交互控件(主题切换、窗口按钮)需显式 no-drag 才可点击。
 import { useEffect, useRef, useState } from 'react';
 import { NavLink, useLocation, useNavigate, useOutlet } from 'react-router-dom';
 import {
@@ -10,6 +10,7 @@ import {
 import { fetchOverview, setAdminToken, type ApiError, type Overview } from '../api';
 import { desktop, type DesktopUpdateState } from '../desktop';
 import { ThemeToggle, toast } from '../ui';
+import { TitleBar, resolveTitlebarChrome } from './TitleBar';
 
 const NAV_GROUPS: { title: string; items: { to: string; label: string; icon: typeof LayoutDashboard; end: boolean }[] }[] = [
   {
@@ -93,7 +94,7 @@ function TokenGate({ onRetry }: { onRetry: () => void }) {
     }
   };
   return (
-    <div className="flex h-full items-center justify-center p-6">
+    <div className="flex h-full min-h-0 w-full flex-1 items-center justify-center p-6">
       <div className="w-full max-w-sm rounded-2xl border border-line bg-panel p-6 shadow-lg">
         <img src="/logo.svg" alt="CFlow" className="mx-auto mb-4 h-12 w-12 rounded-xl shadow-md" />
         <div className="text-center text-[15px] font-bold text-txt">管理界面已启用令牌鉴权</div>
@@ -167,6 +168,8 @@ export function AppShell() {
   const [sidebarCollapsed, setSidebarCollapsed] = useState(() => {
     try { return localStorage.getItem('ccp-sidebar-collapsed') === '1'; } catch { return false; }
   });
+  // 仅非 macOS 桌面端渲染自绘标题栏;macOS 原生标题栏与浏览器页面这里为 null
+  const titlebarChrome = resolveTitlebarChrome();
   const sidebarGroup = NAV_GROUPS.find(g => g.items.some(i => i.label === meta.title))?.title ?? '';
   const toggleSidebar = () => {
     setSidebarCollapsed(v => {
@@ -194,11 +197,18 @@ export function AppShell() {
   }, [authed]);
 
   if (authed === 'no') {
-    return <TokenGate onRetry={() => { setAuthed('unknown'); }} />;
+    return (
+      <div className={`flex h-full${titlebarChrome ? ' ccp-has-titlebar' : ''}`}>
+        {titlebarChrome && <TitleBar variant={titlebarChrome} />}
+        <TokenGate onRetry={() => { setAuthed('unknown'); }} />
+      </div>
+    );
   }
 
   return (
-    <div className="flex h-full">
+    <div className={`flex h-full${titlebarChrome ? ' ccp-has-titlebar' : ''}`}>
+      {titlebarChrome && <TitleBar variant={titlebarChrome} />}
+      <div className="flex min-h-0 min-w-0 flex-1">
       {/* ── 侧栏 ── */}
       <aside
         id="app-sidebar"
@@ -317,6 +327,7 @@ export function AppShell() {
             <KeepAliveOutlet />
           </div>
         </main>
+      </div>
       </div>
     </div>
   );

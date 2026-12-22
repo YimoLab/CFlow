@@ -48,6 +48,13 @@ function readPreferredHost() {
   return h || '127.0.0.1';
 }
 
+// 标题栏风格(仅非 macOS 生效):auto/windows → Windows 自绘(右上角按钮),
+// mac → 仿 macOS 交通灯。macOS 永远使用系统原生标题栏,不读取此设置。
+function resolveWindowChrome() {
+  if (process.platform === 'darwin') return 'native';
+  return readConfig().titlebarStyle === 'mac' ? 'mac' : 'windows';
+}
+
 // 管理窗口/探活连接用的地址:通配监听(0.0.0.0/::)含回环,连 127.0.0.1 即可;
 // 绑定到具体 IP 时只能连该 IP;裸 IPv6 字面量要加方括号才能进 URL。
 function uiHostOf(host) {
@@ -130,7 +137,7 @@ const SPLASH_LOGO = "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1254 1
 const SPLASH_URL = 'data:text/html;charset=utf-8,' + encodeURIComponent(
   '<!doctype html><meta charset="utf-8"><style>' +
   'html{background:#f3f5f9;overflow:hidden}' +
-  '.wrap{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;font:500 13px -apple-system,"PingFang SC",sans-serif;color:#51607a}' +
+  '.wrap{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;font:500 13px -apple-system,"PingFang SC",sans-serif;color:#51607a;-webkit-app-region:drag;user-select:none}' +
   '.logo{width:52px;height:52px;border-radius:14px;display:block;box-shadow:0 8px 24px rgba(0,0,0,.22)}' +
   '.spin{width:22px;height:22px;border-radius:50%;border:2.5px solid #c9d3e2;border-top-color:#0d9488;animation:r .8s linear infinite}' +
   '@keyframes r{to{transform:rotate(360deg)}}' +
@@ -140,6 +147,8 @@ const SPLASH_URL = 'data:text/html;charset=utf-8,' + encodeURIComponent(
   '</div>');
 
 function createWindow() {
+  const chrome = resolveWindowChrome();
+  const customTitlebar = chrome !== 'native';
   win = new BrowserWindow({
     width: 1280,
     height: 860,
@@ -148,19 +157,31 @@ function createWindow() {
     backgroundColor: '#f3f5f9',
     title: PRODUCT,
     autoHideMenuBar: true,
-    titleBarStyle: process.platform === 'darwin' ? 'hiddenInset' : 'default',
+    // macOS 保持系统原生标题栏;非 macOS 自绘整条标题栏(frame:false)并隐藏系统边框
+    ...(customTitlebar ? { frame: false } : { titleBarStyle: 'default' }),
     icon: existsSync(iconPath) ? iconPath : undefined,
     webPreferences: {
       contextIsolation: true,
       nodeIntegration: false,
       // 桌面版专有能力(更新检查等)经 preload 暴露;纯 Web/容器部署无此桥
       preload: path.join(__dirname, 'preload.cjs'),
+      // 启动时冻结本次窗口采用的标题栏风格:auto/windows|mac(非 macOS),native(macOS)
+      additionalArguments: [`--cflow-window-chrome=${chrome}`],
     },
   });
   // 关窗 = 隐藏到托盘,服务保持运行(托盘「退出」才真正结束)
   win.on('close', e => {
     if (!app.isQuitting) { e.preventDefault(); win.hide(); }
   });
+  // 最大化/还原时通知自绘标题栏切换按钮图标(双击拖拽区、Win+↑ 等系统手势同样生效)
+  const pushWindowState = () => {
+    if (!win || win.isDestroyed()) return;
+    win.webContents.send('cflow:window-state-changed', { maximized: win.isMaximized(), fullscreen: win.isFullScreen() });
+  };
+  win.on('maximize', pushWindowState);
+  win.on('unmaximize', pushWindowState);
+  win.on('enter-full-screen', pushWindowState);
+  win.on('leave-full-screen', pushWindowState);
 }
 
 /** 打开(或复用)窗口并载入管理界面;服务未就绪时先落 splash。
@@ -271,6 +292,35 @@ function setupUpdater() {
   updater.startAutoCheck(); // 打包后:启动 30s 首查 + 每 6h 轮询,全部静默
 }
 
+// ── 自定义窗口标题栏(仅非 macOS) ─────────────────────────────
+// 页面上的最小化/最大化/关闭按钮经 preload 发到这里;关闭沿用「隐藏到托盘」策略。
+function setupWindowControls() {
+  ipcMain.on('cflow:window-minimize', e => {
+    BrowserWindow.fromWebContents(e.sender)?.minimize();
+  });
+  ipcMain.on('cflow:window-toggle-maximize', e => {
+    const w = BrowserWindow.fromWebContents(e.sender);
+    if (!w) return;
+    if (w.isFullScreen()) w.setFullScreen(false);
+    else if (w.isMaximized()) w.unmaximize();
+    else w.maximize();
+  });
+  ipcMain.on('cflow:window-close', e => {
+    BrowserWindow.fromWebContents(e.sender)?.close(); // close 事件里按既有策略隐藏到托盘
+  });
+  ipcMain.handle('cflow:window-state', e => {
+    const w = BrowserWindow.fromWebContents(e.sender);
+    return { maximized: !!w?.isMaximized(), fullscreen: !!w?.isFullScreen() };
+  });
+  // 设置页切换标题栏风格后:重启应用(重新读取 config.json 的 titlebarStyle)
+  ipcMain.handle('cflow:app-restart', () => {
+    app.relaunch();
+    app.isQuitting = true;
+    stopServer();
+    app.quit();
+  });
+}
+
 function setupMenu() {
   // 精简菜单:保留编辑快捷键与重载,去掉默认的多余项
   const template = [
@@ -346,6 +396,7 @@ async function bootstrap() {
 }
 
 app.whenReady().then(() => {
+  setupWindowControls();
   setupUpdater();
   bootstrap().catch(err => {
     console.error('启动失败:', err);

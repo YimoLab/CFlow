@@ -10,6 +10,16 @@ import {
 
 const LOG_LEVELS = ['debug', 'info', 'warn', 'error'];
 const LOG_LEVEL_OPTIONS = LOG_LEVELS.map(l => ({ value: l, label: l }));
+const TITLEBAR_OPTIONS = [
+  { value: 'auto', label: '跟随系统' },
+  { value: 'windows', label: 'Windows' },
+  { value: 'mac', label: 'macOS' },
+];
+/** 标题栏风格选项仅非 macOS 桌面端出现:macOS 保持系统原生标题栏,浏览器预览也无需提供 */
+const TITLEBAR_SUPPORTED = !!desktop && desktop.platform !== 'darwin';
+function normalizeTitlebarStyle(v: unknown): string {
+  return v === 'windows' || v === 'mac' ? v : 'auto';
+}
 const ENV_KNOBS = [
   'CC_MAX_BODY_MB',
   'CC_MAX_INFLIGHT',
@@ -25,6 +35,7 @@ interface FormState {
   accountUsageRefreshMs: string;
   logLevel: string; logFile: string; logRetentionDays: string;
   allowDirectUpstreamKey: boolean;
+  titlebarStyle: string;
 }
 
 // 开关:Button variant 切换样式自实现
@@ -68,6 +79,10 @@ export function Settings() {
   const [saving, setSaving] = useState(false);
   // 被环境变量固定的键(容器部署的 HOST/PORT):改配置文件不生效,字段禁改
   const [pinned, setPinned] = useState<Set<string>>(new Set());
+  // 已保存的标题栏风格:保存时发现改动则提示重启应用(窗口边框只在启动时应用)
+  const [savedTitlebar, setSavedTitlebar] = useState('auto');
+  const [restartAsk, setRestartAsk] = useState(false);
+  const [restarting, setRestarting] = useState(false);
 
   useEffect(() => {
     let alive = true;
@@ -77,6 +92,8 @@ export function Settings() {
         if (!alive) return;
         setInfo({ dataDir: s.dataDir });
         setPinned(new Set(s.envPinned ?? []));
+        const titlebarStyle = normalizeTitlebarStyle(s.titlebarStyle);
+        setSavedTitlebar(titlebarStyle);
         setForm({
           port: s.port != null ? String(s.port) : '',
           host: s.host ?? '',
@@ -90,6 +107,7 @@ export function Settings() {
           logFile: s.logFile ?? '',
           logRetentionDays: s.logRetentionDays != null ? String(s.logRetentionDays) : '',
           allowDirectUpstreamKey: !!s.allowDirectUpstreamKey,
+          titlebarStyle,
         });
       } catch (e) {
         if (alive) {
@@ -138,23 +156,49 @@ export function Settings() {
         logLevel: form.logLevel,
         logRetentionDays: Number(form.logRetentionDays.trim()),
         allowDirectUpstreamKey: form.allowDirectUpstreamKey,
+        titlebarStyle: form.titlebarStyle,
       };
       if (form.host.trim()) patch.host = form.host.trim();
       if (form.apiBase.trim()) patch.apiBase = form.apiBase.trim();
       if (form.projectSlug.trim()) patch.projectSlug = form.projectSlug.trim();
       if (form.logFile.trim()) patch.logFile = form.logFile.trim();
+      const prevTitlebar = savedTitlebar;
       const r = await putSettings(patch);
+      const chromeChanged = TITLEBAR_SUPPORTED && form.titlebarStyle !== prevTitlebar;
+      setSavedTitlebar(form.titlebarStyle);
       if (r.ignored?.length) {
         toast('info', `已保存;${r.ignored.join(' / ')} 由环境变量固定,修改未生效(容器部署请在 docker-compose.yml 调整)`);
-      } else {
-        toast('ok', r.restartRequired?.length
-          ? `已保存;${r.restartRequired.join(' / ')} 需重启服务后生效`
-          : '已保存,即时生效');
+      } else if (r.restartRequired?.length) {
+        toast('ok', `已保存;${r.restartRequired.join(' / ')} 需重启服务后生效`);
+      } else if (!chromeChanged) {
+        toast('ok', '已保存,即时生效');
       }
+      if (chromeChanged) setRestartAsk(true);
     } catch (e) {
       toast('err', `保存失败:${(e as Error).message}`);
     } finally {
       setSaving(false);
+    }
+  };
+
+  // 标题栏风格已切换:稍后生效(下次启动)或立即重启应用
+  const later = () => {
+    if (restarting) return;
+    setRestartAsk(false);
+    toast('info', '标题栏风格将在下次启动时生效');
+  };
+  const restartNow = async () => {
+    if (!desktop?.restartApp) {
+      setRestartAsk(false);
+      toast('info', '浏览器预览模式下无法重启,请在桌面端生效');
+      return;
+    }
+    setRestarting(true);
+    try {
+      await desktop.restartApp();
+    } catch (e) {
+      setRestarting(false);
+      toast('err', `重启失败：${e instanceof Error ? e.message : String(e)}`);
     }
   };
 
@@ -184,6 +228,28 @@ export function Settings() {
         {desktop && (
           <div className="lg:col-span-2">
             <UpdateCard />
+          </div>
+        )}
+
+        {/* ── 窗口标题栏风格(仅非 macOS 桌面端;macOS 保持系统原生标题栏,不出现此项) ── */}
+        {TITLEBAR_SUPPORTED && (
+          <div className="lg:col-span-2">
+            <Card>
+              <CardBody className="flex flex-wrap items-center justify-between gap-4 p-4">
+                <div className="min-w-0">
+                  <div className="text-sm font-semibold text-txt">标题栏风格</div>
+                  <div className="mt-1 text-xs text-txt2">Windows 端由 CFlow 自绘，切换后重启应用生效。</div>
+                </div>
+                <div className="w-[148px] shrink-0">
+                  <SelectMenu
+                    value={form.titlebarStyle}
+                    onChange={v => set('titlebarStyle', v)}
+                    options={TITLEBAR_OPTIONS}
+                    ariaLabel="标题栏风格"
+                  />
+                </div>
+              </CardBody>
+            </Card>
           </div>
         )}
 
@@ -284,6 +350,18 @@ export function Settings() {
           </CardBody>
         </Card>
       </div>
+
+      <Dialog
+        open={restartAsk}
+        title="标题栏风格已切换"
+        onClose={later}
+        footer={<>
+          <Button type="button" onClick={later} disabled={restarting}>稍后</Button>
+          <Button type="button" variant="primary" loading={restarting} onClick={() => void restartNow()}>立即重启</Button>
+        </>}
+      >
+        <div className="text-sm leading-6 text-txt2">新的标题栏风格需要重启应用后生效。是否立即重启？</div>
+      </Dialog>
     </div>
   );
 }

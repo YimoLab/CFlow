@@ -88,3 +88,153 @@ body::before {
 /* 品牌渐变(logo/主按钮/激活导航) */
 .brand-gradient { background-image: linear-gradient(135deg, var(--color-accent), var(--color-brand2)); }
 .brand-text-gradient { background-image: linear-gradient(135deg, var(--color-accent), var(--color-brand2)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+
+/* ── 自绘窗口标题栏(仅非 macOS 桌面端) ───────────────────────
+   Windows 风格:右上角最小化/最大化/关闭;仿 macOS:左上角交通灯 + 居中标题。
+   整条标题栏是窗口拖拽区(-webkit-app-region: drag),按钮组必须 no-drag。 */
+:root { --ccp-titlebar-h: 34px; }
+
+.ccp-titlebar {
+  position: relative;
+  z-index: 45;
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 10px;
+  height: var(--ccp-titlebar-h);
+  padding: 0 8px 0 14px;
+  background: var(--paper);
+  border-bottom: 1px solid var(--border);
+  -webkit-app-region: drag;
+  user-select: none;
+  transition: background-color 0.25s ease, border-color 0.25s ease;
+}
+.ccp-titlebar__brand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.ccp-titlebar__mark {
+  display: block;
+  width: 20px;
+  height: 20px;
+  flex: none;
+  pointer-events: none;
+}
+.ccp-titlebar__title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--ink);
+  font-size: 12.5px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: 1.2;
+}
+.ccp-titlebar__title--center {
+  position: absolute;
+  left: 50%;
+  max-width: 60%;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+/* Windows 11 风格窗口按钮:贴右的方形热区,关闭键悬停变红 */
+.ccp-win-controls {
+  display: flex;
+  align-items: center;
+  flex: none;
+  gap: 0;
+  margin-left: auto;
+  -webkit-app-region: no-drag;
+}
+.ccp-win-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 42px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--muted-text);
+  cursor: default;
+  -webkit-app-region: no-drag;
+  transition: background-color 0.12s ease, color 0.12s ease;
+}
+.ccp-win-btn:hover {
+  background: color-mix(in srgb, var(--ink) 8%, transparent);
+  color: var(--ink);
+}
+.ccp-win-btn:active {
+  background: color-mix(in srgb, var(--ink) 14%, transparent);
+}
+.ccp-win-btn--close:hover {
+  background: #c42b1c;
+  color: #ffffff;
+}
+.ccp-win-btn--close:active {
+  background: #b22a1b;
+  color: #ffffff;
+}
+html[data-theme='dark'] .ccp-win-btn:hover {
+  background: color-mix(in srgb, var(--ink) 14%, transparent);
+}
+html[data-theme='dark'] .ccp-win-btn:active {
+  background: color-mix(in srgb, var(--ink) 20%, transparent);
+}
+html[data-theme='dark'] .ccp-win-btn--close:hover {
+  background: #c42b1c;
+  color: #ffffff;
+}
+html[data-theme='dark'] .ccp-win-btn--close:active {
+  background: #b22a1b;
+  color: #ffffff;
+}
+
+/* 仿 macOS 交通灯:红 / 黄 / 绿三颗圆点,悬停整组时显示 × − + 符号 */
+.ccp-traffic {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+  -webkit-app-region: no-drag;
+}
+.ccp-traffic__dot {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 14px;
+  height: 14px;
+  flex: none;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  cursor: default;
+  box-shadow: inset 0 0 0 0.5px rgba(0, 0, 0, 0.14);
+  -webkit-app-region: no-drag;
+  transition: filter 0.12s ease;
+}
+.ccp-traffic__glyph {
+  display: block;
+  width: 10px;
+  height: 10px;
+  color: rgba(0, 0, 0, 0.68);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.12s ease;
+}
+.ccp-traffic:hover .ccp-traffic__glyph { opacity: 1; }
+.ccp-traffic__dot--close { background: #ff5f57; }
+.ccp-traffic__dot--min { background: #febc2e; }
+.ccp-traffic__dot--max { background: #28c840; }
+.ccp-traffic__dot:active { filter: brightness(0.92); }
+
+/* 自绘标题栏存在时:悬浮侧栏(视口 fixed)下移,与主区顶栏胶囊对齐同一水平线 */
+.ccp-has-titlebar { flex-direction: column; }
+.ccp-has-titlebar aside.w-52 {
+  top: calc(var(--nav-gap) + var(--ccp-titlebar-h));
+}
