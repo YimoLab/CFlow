@@ -3,12 +3,12 @@
 // 启动反代服务(esbuild 单文件 bundle)→ 等 /health → 打开管理界面窗口 + 托盘常驻。
 // 服务与界面代码与命令行版完全同一份产物,桌面壳只做进程管理与窗口。
 const { app, BrowserWindow, Tray, Menu, dialog, nativeImage, Notification, shell, ipcMain } = require('electron');
-const { spawn } = require('node:child_process');
+const { spawn, spawnSync } = require('node:child_process');
 const { createHash, randomBytes } = require('node:crypto');
 const { existsSync, mkdirSync, readFileSync, writeFileSync } = require('node:fs');
 const net = require('node:net');
 const path = require('node:path');
-const { createUpdater } = require('./updater.cjs');
+const { createUpdater, buildStartProcessScript } = require('./updater.cjs');
 
 const isSmoke = process.argv.includes('--smoke');
 const PRODUCT = 'CFlow';
@@ -252,6 +252,19 @@ function broadcastUpdate(state) {
 }
 
 function spawnDetached(cmd, args) {
+  if (process.platform === 'win32') {
+    // Windows 上不能直接 spawn(..., { detached: true }) 启动 powershell.exe:
+    // detached:true 会带 DETACHED_PROCESS,powershell.exe 没有控制台就在读脚本前退出
+    // (nodejs/node#51018,实测 exit 0 无日志),「重启以更新」的助手从未启动。
+    // 用一次性的 PowerShell 引导 Start-Process:新进程有隐藏控制台,父进程退出后继续跑。
+    const script = buildStartProcessScript(cmd, args);
+    const r = spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-EncodedCommand', Buffer.from(script, 'utf16le').toString('base64')], {
+      stdio: 'ignore', windowsHide: true, timeout: 15000,
+    });
+    if (r.error) console.error(`[updater] 助手进程启动失败: ${r.error.message}`);
+    else if (r.status !== 0) console.error(`[updater] 助手进程启动失败: 引导进程退出码 ${r.status}`);
+    return null;
+  }
   const child = spawn(cmd, args, { detached: true, stdio: 'ignore', windowsHide: true });
   // 启动失败(ENOENT 等)是异步 'error':不挂监听会变成主进程未捕获异常
   child.on('error', e => console.error(`[updater] 助手进程启动失败: ${e.message}`));

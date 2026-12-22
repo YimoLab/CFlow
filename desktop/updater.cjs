@@ -26,6 +26,26 @@ const RELEASE_PAGE = `https://github.com/${RELEASE_REPO}/releases/latest`;
 const CHECK_INTERVAL_MS = 6 * 60 * 60 * 1000; // 自动检查间隔:6h(未认证限额 60 次/h,绰绰有余)
 const FETCH_TIMEOUT_MS = 15000;
 
+/**
+ * Windows 更新助手的启动脚本。
+ *
+ * 不能直接 spawn('powershell.exe', args, { detached: true }):Node 的 detached:true 在
+ * Windows 上给子进程设 DETACHED_PROCESS,powershell.exe 失去控制台会在读脚本前就退出
+ * (nodejs/node#51018,实测 exit 0 且没有任何日志)。改由一次性的 PowerShell 引导
+ * Start-Process 创建带隐藏控制台的 PowerShell,父进程退出后它仍会继续执行更新助手。
+ * 参数用 JSON 传入再转成数组,含空格/引号的路径也能原样传到位。
+ */
+function buildStartProcessScript(cmd, args) {
+  const payload = JSON.stringify([cmd, ...args]).replace(/'/g, "''");
+  return [
+    `$a = ConvertFrom-Json '${payload}'`,
+    '$f = $a[0]',
+    '$r = @($a[1..($a.Length-1)])',
+    `$q = @(); foreach ($x in $r) { if ($x -match '\\s') { $q += '"' + $x.Replace('"','\\"') + '"' } else { $q += $x } }`,
+    'Start-Process -FilePath $f -ArgumentList $q -WindowStyle Hidden',
+  ].join('; ');
+}
+
 // ── 纯函数(有单测) ─────────────────────────────────────────
 /** 'v0.2.14' / '0.2.14-beta.1' → 可比较版本对象;解析失败返回 null。 */
 function parseVersion(tag) {
@@ -462,4 +482,4 @@ function createUpdater(ctx) {
   };
 }
 
-module.exports = { createUpdater, parseVersion, compareVersions, pickAsset, digestToHex, RELEASE_REPO };
+module.exports = { createUpdater, parseVersion, compareVersions, pickAsset, digestToHex, RELEASE_REPO, buildStartProcessScript };

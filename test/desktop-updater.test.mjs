@@ -6,7 +6,7 @@ import { createRequire } from 'node:module';
 import { join } from 'node:path';
 
 const require_ = createRequire(import.meta.url);
-const { compareVersions, parseVersion, pickAsset, digestToHex, createUpdater, RELEASE_REPO } = require_('../desktop/updater.cjs');
+const { compareVersions, parseVersion, pickAsset, digestToHex, createUpdater, RELEASE_REPO, buildStartProcessScript } = require_('../desktop/updater.cjs');
 
 test('parseVersion:接受/拒绝的标签形态', () => {
   assert.deepEqual(parseVersion('v0.2.14'), { major: 0, minor: 2, patch: 14, pre: '' });
@@ -91,6 +91,15 @@ test('digestToHex:sha256 前缀剥离与非法输入', () => {
   assert.equal(digestToHex('sha256:short'), '');
   assert.equal(digestToHex(''), '');
   assert.equal(digestToHex(undefined), '');
+});
+
+test('buildStartProcessScript:带空格路径加引号并转义单引号(Windows 助手启动)', () => {
+  const s = buildStartProcessScript('powershell.exe', ['-File', 'C:\\a b\\x.ps1', "a'b"]);
+  assert.match(s, /ConvertFrom-Json/);
+  assert.ok(s.includes('C:\\\\a b\\\\x.ps1'));
+  assert.ok(s.includes("a''b"));
+  assert.ok(s.includes('Start-Process -FilePath $f -ArgumentList $q -WindowStyle Hidden'));
+  assert.ok(!s.includes("a'b"));
 });
 
 // ── 状态机集成(createUpdater + 桩 fetch/app)─────────────────
