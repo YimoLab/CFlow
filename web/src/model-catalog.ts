@@ -1,6 +1,7 @@
-// 模型价格目录:由 command-code@1.58.1 官方知识库 reference/models.md 解析生成
+// 模型价格目录:由 command-code@1.100.1 官方知识库 reference/models.md 解析生成
 // (单价为官方公开价目,$/1M tokens,输入/输出/缓存读,部分厂商另计缓存写)。
 // 生成方式:一次性脚本解析 markdown 表格;上游价目更新时需重新生成。
+// 2026-12-23: 按 command-code@1.100.1 更新;官方 API 独有的 claude-sonnet-5-6 / claude-opus-5-6 / subquadratic/subq-savant-1.5 按官方模型页补齐(价格及套餐)。
 // plan 为该模型要求的最低套餐(官方排序 Go < GOAT < Pro < Max)。
 export interface CatalogEntry {
   id: string;
@@ -79,7 +80,7 @@ export const MODEL_CATALOG: CatalogEntry[] = [
   },
   {
     id: 'deepseek/deepseek-v4.1-flash',
-    name: 'DeepSeek V4.1 Flash',
+    name: 'DeepSeek V4.1 Flash (latest)',
     context: '1M',
     efforts: [
       'low',
@@ -92,6 +93,54 @@ export const MODEL_CATALOG: CatalogEntry[] = [
     cacheWrite: null,
     plan: 'go',
     bestFor: 'V4.1 hybrid-attention reasoning with vision'
+  },
+  {
+    id: 'deepseek/deepseek-v4.1-flash-fast',
+    name: 'DeepSeek V4.1 Flash Fast (latest)',
+    context: '1M',
+    efforts: [
+      'low',
+      'high',
+      'max'
+    ],
+    priceIn: 0.16,
+    priceOut: 0.58,
+    cacheRead: 0.016,
+    cacheWrite: null,
+    plan: 'go',
+    bestFor: 'High throughput V4.1 Flash'
+  },
+  {
+    id: 'deepseek/deepseek-v4.1-flash-ultrafast',
+    name: 'DeepSeek V4.1 Flash Ultrafast',
+    context: '1.05M',
+    efforts: [
+      'low',
+      'high',
+      'max'
+    ],
+    priceIn: 1.2,
+    priceOut: 4.8,
+    cacheRead: 0.024,
+    cacheWrite: null,
+    plan: 'goat',
+    bestFor: 'Accelerated V4.1 Flash'
+  },
+  {
+    id: 'moonshotai/Kimi-K3.1-Pro',
+    name: 'Kimi K3.1 Pro',
+    context: '1.05M',
+    efforts: [
+      'low',
+      'high',
+      'max'
+    ],
+    priceIn: 2,
+    priceOut: 10,
+    cacheRead: 0.2,
+    cacheWrite: null,
+    plan: 'go',
+    bestFor: 'frontier reasoning & agentic coding with 1M context'
   },
   {
     id: 'moonshotai/Kimi-K3',
@@ -190,6 +239,22 @@ export const MODEL_CATALOG: CatalogEntry[] = [
     bestFor: 'high-speed GLM-5.3 Flash with 1M context'
   },
   {
+    id: 'zai-org/GLM-5.4',
+    name: 'GLM-5.4',
+    context: '1M',
+    efforts: [
+      'low',
+      'high',
+      'max'
+    ],
+    priceIn: 1.4,
+    priceOut: 4.4,
+    cacheRead: 0.26,
+    cacheWrite: null,
+    plan: 'goat',
+    bestFor: 'flagship GLM for coding and agents with 1M context'
+  },
+  {
     id: 'zai-org/GLM-5.3',
     name: 'GLM-5.3',
     context: '1M',
@@ -257,6 +322,42 @@ export const MODEL_CATALOG: CatalogEntry[] = [
     bestFor: 'multi-mode thinking & long-range planning'
   },
   {
+    id: 'minimax/minimax-m4',
+    name: 'MiniMax M4',
+    context: '1M',
+    efforts: [
+      'low',
+      'medium',
+      'high',
+      'xhigh',
+      'max'
+    ],
+    priceIn: 0.8,
+    priceOut: 3.1,
+    cacheRead: 0.05,
+    cacheWrite: null,
+    plan: 'go',
+    bestFor: 'flagship multimodal reasoning for long-horizon agents'
+  },
+  {
+    id: 'minimax/minimax-m3.1-flash',
+    name: 'MiniMax M3.1 Flash',
+    context: '1M',
+    efforts: [
+      'low',
+      'medium',
+      'high',
+      'xhigh',
+      'max'
+    ],
+    priceIn: 0.15,
+    priceOut: 0.6,
+    cacheRead: 0.015,
+    cacheWrite: null,
+    plan: 'go',
+    bestFor: 'multimodal coding with tunable thinking depth'
+  },
+  {
     id: 'MiniMaxAI/MiniMax-M3',
     name: 'MiniMax M3',
     context: '1M',
@@ -297,28 +398,74 @@ export const MODEL_CATALOG: CatalogEntry[] = [
     bestFor: 'cross-platform full-stack agentic dev'
   },
   {
-    id: 'xiaomi/mimo-v2.5-pro',
-    name: 'MiMo V2.5 Pro',
-    context: '1M',
+    id: 'ornith/ornith-1.5-122b',
+    name: 'Ornith 1.5 122B',
+    context: '262K',
     efforts: null,
+    priceIn: 0.16,
+    priceOut: 0.64,
+    cacheRead: 0.02,
+    cacheWrite: null,
+    plan: 'go',
+    bestFor: 'open-weight MoE for fast agentic coding'
+  },
+  {
+    id: 'xiaomi/mimo-v2.6-pro',
+    name: 'MiMo V2.6 Pro',
+    context: '1.05M',
+    efforts: [
+      'high'
+    ],
     priceIn: 0.435,
     priceOut: 0.87,
     cacheRead: 0.0036,
     cacheWrite: null,
     plan: 'go',
-    bestFor: 'high-capability long-context agentic coding'
+    bestFor: 'flagship multimodal agentic coding with 1M context'
   },
   {
-    id: 'xiaomi/mimo-v2.5',
-    name: 'MiMo V2.5',
-    context: '1M',
-    efforts: null,
+    id: 'xiaomi/mimo-v2.6-pro-ultraspeed',
+    name: 'MiMo V2.6 Pro UltraSpeed',
+    context: '1.05M',
+    efforts: [
+      'high'
+    ],
+    priceIn: 4.35,
+    priceOut: 8.7,
+    cacheRead: 0.036,
+    cacheWrite: null,
+    plan: 'goat',
+    bestFor: 'low-latency serving tier of MiMo V2.6 Pro'
+  },
+  {
+    id: 'xiaomi/mimo-v2.6-flash',
+    name: 'MiMo V2.6 Flash',
+    context: '1.05M',
+    efforts: [
+      'high'
+    ],
     priceIn: 0.14,
     priceOut: 0.28,
     cacheRead: 0.0028,
     cacheWrite: null,
     plan: 'go',
-    bestFor: 'efficient long-context agentic coding'
+    bestFor: 'efficient multimodal agentic coding with 1M context'
+  },
+  {
+    id: 'Qwen/Qwen4-Max',
+    name: 'Qwen 4 Max',
+    context: '1M',
+    efforts: [
+      'low',
+      'high',
+      'xhigh'
+    ],
+    priceIn: 1.5,
+    priceOut: 4.5,
+    cacheRead: 0.075,
+    cacheWrite: 1.875,
+    plan: 'go',
+    bestFor: 'flagship coding, agentic & knowledge work'
   },
   {
     id: 'Qwen/Qwen3.8-Omni-Flash',
@@ -335,6 +482,22 @@ export const MODEL_CATALOG: CatalogEntry[] = [
     cacheWrite: null,
     plan: 'go',
     bestFor: 'omni-modal understanding & multimedia agentic work'
+  },
+  {
+    id: 'Qwen/Qwen3.8-Max-Prime',
+    name: 'Qwen 3.8 Max Prime',
+    context: '1M',
+    efforts: [
+      'low',
+      'medium',
+      'xhigh'
+    ],
+    priceIn: 4,
+    priceOut: 12,
+    cacheRead: 0.5,
+    cacheWrite: 5,
+    plan: 'goat',
+    bestFor: 'high-speed Qwen 3.8 Max: 1.5–2× faster output'
   },
   {
     id: 'Qwen/Qwen3.8-Max-0902',
@@ -473,6 +636,24 @@ export const MODEL_CATALOG: CatalogEntry[] = [
     bestFor: 'trillion-parameter agentic coding with 1M context'
   },
   {
+    id: 'stepfun/Step-5',
+    name: 'Step 5',
+    context: '1M',
+    efforts: [
+      'low',
+      'medium',
+      'high',
+      'xhigh',
+      'max'
+    ],
+    priceIn: 1,
+    priceOut: 2.7,
+    cacheRead: 0.1,
+    cacheWrite: null,
+    plan: 'goat',
+    bestFor: 'flagship agentic coding with 1M context'
+  },
+  {
     id: 'stepfun/Step-3.7-Flash',
     name: 'Step 3.7 Flash',
     context: '256K',
@@ -487,9 +668,9 @@ export const MODEL_CATALOG: CatalogEntry[] = [
   {
     id: 'stepfun/Step-3.5-Flash',
     name: 'Step 3.5 Flash',
-    context: '1M',
+    context: '262K',
     efforts: null,
-    priceIn: 0.1,
+    priceIn: 0.09,
     priceOut: 0.3,
     cacheRead: 0.02,
     cacheWrite: null,
@@ -507,6 +688,36 @@ export const MODEL_CATALOG: CatalogEntry[] = [
     cacheWrite: null,
     plan: 'go',
     bestFor: 'sparse-MoE reasoning & agentic tool use'
+  },
+  {
+    id: 'tencent/hy4',
+    name: 'Tencent Hy4',
+    context: '1.02M',
+    efforts: [
+      'low',
+      'medium',
+      'high'
+    ],
+    priceIn: 0.834,
+    priceOut: 2.501,
+    cacheRead: 0.042,
+    cacheWrite: null,
+    plan: 'go',
+    bestFor: 'long-horizon agentic coding with image understanding'
+  },
+  {
+    id: 'tencent/hy4-flash',
+    name: 'Tencent Hy4 Flash',
+    context: '1.02M',
+    efforts: [
+      'high'
+    ],
+    priceIn: 0.07,
+    priceOut: 0.281,
+    cacheRead: 0.003,
+    cacheWrite: null,
+    plan: 'go',
+    bestFor: 'low-cost Hy4 for coding, reasoning & agentic work'
   },
   {
     id: 'tencent/hy4-preview',
@@ -537,6 +748,22 @@ export const MODEL_CATALOG: CatalogEntry[] = [
     bestFor: 'open reasoning model for long-horizon autonomous agents'
   },
   {
+    id: 'nvidia/nemotron-3.5-super-vl',
+    name: 'Nemotron 3.5 Super VL',
+    context: '262K',
+    efforts: [
+      'low',
+      'medium',
+      'high'
+    ],
+    priceIn: 0.2,
+    priceOut: 0.5,
+    cacheRead: 0.04,
+    cacheWrite: null,
+    plan: 'go',
+    bestFor: 'open vision-language model for coding and documents'
+  },
+  {
     id: 'thinkingmachines/inkling',
     name: 'Inkling',
     context: '256K',
@@ -561,20 +788,42 @@ export const MODEL_CATALOG: CatalogEntry[] = [
     bestFor: 'lightweight MoE reasoning at lower cost and latency'
   },
   {
-    id: 'poolside/laguna-s-2.1-free',
-    name: 'Laguna S 2.1',
-    context: '256K',
-    efforts: null,
-    priceIn: 0,
-    priceOut: 0,
-    cacheRead: 0,
+    id: 'thinkingmachines/inkling-2-mini',
+    name: 'Inkling 2 Mini',
+    context: '1.05M',
+    efforts: [
+      'low',
+      'medium',
+      'high',
+      'max'
+    ],
+    priceIn: 0.075,
+    priceOut: 0.3,
+    cacheRead: 0.015,
     cacheWrite: null,
     plan: 'go',
-    bestFor: 'open-weight agentic coding and long-horizon work'
+    bestFor: 'compact multimodal reasoning with 1M context'
   },
   {
-    id: 'inclusionai/ling-3.0-flash-sante:free',
-    name: 'Ling 3.0 Flash Sante',
+    id: 'thinkingmachines/inkling-2-small',
+    name: 'Inkling 2 Small',
+    context: '1M',
+    efforts: [
+      'low',
+      'medium',
+      'high',
+      'max'
+    ],
+    priceIn: 0.3,
+    priceOut: 1,
+    cacheRead: 0.03,
+    cacheWrite: null,
+    plan: 'go',
+    bestFor: 'multimodal MoE reasoning with 1M context'
+  },
+  {
+    id: 'recursive/flint-v1.1:free',
+    name: 'Flint 1.1',
     context: '262K',
     efforts: null,
     priceIn: 0,
@@ -582,7 +831,172 @@ export const MODEL_CATALOG: CatalogEntry[] = [
     cacheRead: 0,
     cacheWrite: null,
     plan: 'go',
-    bestFor: 'health & medicine tuned lightweight-MoE, still strong on code'
+    bestFor: 'open-weight MoE coding model, 2.5B active'
+  },
+  {
+    id: 'reflection/beam-contributor:free',
+    name: 'Beam 1.0 Contributor',
+    context: '1.05M',
+    efforts: [
+      'low',
+      'medium',
+      'high',
+      'xhigh',
+      'max'
+    ],
+    priceIn: 0,
+    priceOut: 0,
+    cacheRead: 0,
+    cacheWrite: null,
+    plan: 'go',
+    bestFor: 'reasoning model for coding and agentic workflows'
+  },
+  {
+    id: 'inclusionai/ling-3.1-flash',
+    name: 'Ling 3.1 Flash',
+    context: '262K',
+    efforts: [
+      'low',
+      'medium',
+      'high'
+    ],
+    priceIn: 0.3,
+    priceOut: 0.9,
+    cacheRead: 0.06,
+    cacheWrite: null,
+    plan: 'go',
+    bestFor: 'hybrid-reasoning MoE for coding & tool-using agents'
+  },
+  {
+    id: 'inclusionai/ling-3.1-flash-1019',
+    name: 'Ling 3.1 Flash 1019',
+    context: '1M',
+    efforts: [
+      'low',
+      'medium',
+      'high'
+    ],
+    priceIn: 0.3,
+    priceOut: 0.9,
+    cacheRead: 0.06,
+    cacheWrite: null,
+    plan: 'go',
+    bestFor: 'hybrid-reasoning MoE for coding & tool-using agents'
+  },
+  {
+    id: 'mistral/mistral-large-4',
+    name: 'Mistral Large 4',
+    context: '524K',
+    efforts: [
+      'low',
+      'medium',
+      'high'
+    ],
+    priceIn: 1.36,
+    priceOut: 4.18,
+    cacheRead: 0.14,
+    cacheWrite: null,
+    plan: 'go',
+    bestFor: 'frontier open-weight multimodal model for coding & analysis'
+  },
+  {
+    id: 'mistral/mistral-5-flash',
+    name: 'Mistral 5 Flash',
+    context: '1.05M',
+    efforts: [
+      'low',
+      'high',
+      'max'
+    ],
+    priceIn: 0.21,
+    priceOut: 0.6,
+    cacheRead: 0.025,
+    cacheWrite: null,
+    plan: 'go',
+    bestFor: 'open-weight reasoning model for coding & agents'
+  },
+  {
+    id: 'mistral/mistral-5-nano',
+    name: 'Mistral 5 Nano',
+    context: '1.05M',
+    efforts: [
+      'low',
+      'high',
+      'max'
+    ],
+    priceIn: 0.105,
+    priceOut: 0.3,
+    cacheRead: 0.0125,
+    cacheWrite: null,
+    plan: 'go',
+    bestFor: 'fastest, lowest-cost Mistral 5 reasoning model'
+  },
+  {
+    id: 'stealth/glyph-cluster:free',
+    name: 'Glyph Cluster',
+    context: '256K',
+    efforts: [
+      'low',
+      'medium',
+      'high',
+      'xhigh'
+    ],
+    priceIn: 0,
+    priceOut: 0,
+    cacheRead: 0,
+    cacheWrite: null,
+    plan: 'go',
+    bestFor: 'stealth reasoning model in early access'
+  },
+  {
+    id: 'stealth/crux-alpha:free',
+    name: 'Crux Alpha',
+    context: '1.05M',
+    efforts: [
+      'high'
+    ],
+    priceIn: 0,
+    priceOut: 0,
+    cacheRead: 0,
+    cacheWrite: null,
+    plan: 'go',
+    bestFor: 'stealth reasoning model with 1M context and image input'
+  },
+  {
+    id: 'claude-sonnet-5-6',
+    name: 'Claude Sonnet 5.6',
+    context: '1M',
+    efforts: [
+      'low',
+      'medium',
+      'high',
+      'xhigh',
+      'max'
+    ],
+    priceIn: 2,
+    priceOut: 10,
+    cacheRead: 0.1,
+    cacheWrite: 2.5,
+    plan: 'goat',
+    bestFor: 'best combo of speed & intelligence (recommended)'
+  },
+  {
+    id: 'claude-sonnet-5-5',
+    name: 'Claude Sonnet 5.5',
+    context: '1M',
+    efforts: [
+      'low',
+      'medium',
+      'high',
+      'xhigh',
+      'max'
+    ],
+    priceIn: 2,
+    priceOut: 10,
+    cacheRead: 0.1,
+    cacheWrite: 2.5,
+    plan: 'goat',
+    bestFor: 'best combo of speed & intelligence (recommended)'
   },
   {
     id: 'claude-sonnet-5',
@@ -600,7 +1014,7 @@ export const MODEL_CATALOG: CatalogEntry[] = [
     cacheRead: 0.2,
     cacheWrite: 2.5,
     plan: 'pro',
-    bestFor: 'best combo of speed & intelligence (recommended)'
+    bestFor: 'prev Sonnet, still fast & capable'
   },
   {
     id: 'claude-sonnet-4-6',
@@ -618,7 +1032,25 @@ export const MODEL_CATALOG: CatalogEntry[] = [
     cacheRead: 0.3,
     cacheWrite: 3.75,
     plan: 'pro',
-    bestFor: 'prev Sonnet, still fast & capable'
+    bestFor: 'older Sonnet, still fast & capable'
+  },
+  {
+    id: 'claude-fable-5-2',
+    name: 'Claude Fable 5.2',
+    context: '1M',
+    efforts: [
+      'low',
+      'medium',
+      'high',
+      'xhigh',
+      'max'
+    ],
+    priceIn: 8,
+    priceOut: 40,
+    cacheRead: 0.2,
+    cacheWrite: 10,
+    plan: 'max',
+    bestFor: 'most capable for demanding reasoning & long-horizon agents'
   },
   {
     id: 'claude-fable-5-1',
@@ -636,7 +1068,7 @@ export const MODEL_CATALOG: CatalogEntry[] = [
     cacheRead: 0.25,
     cacheWrite: 12.5,
     plan: 'max',
-    bestFor: 'most capable for demanding reasoning & long-horizon agents'
+    bestFor: 'prev Fable, still strong for deep reasoning & agents'
   },
   {
     id: 'claude-fable-5',
@@ -654,7 +1086,43 @@ export const MODEL_CATALOG: CatalogEntry[] = [
     cacheRead: 1,
     cacheWrite: 12.5,
     plan: 'max',
-    bestFor: 'prev Fable, still strong for deep reasoning & agents'
+    bestFor: 'older Fable for deep reasoning & agents'
+  },
+  {
+    id: 'claude-opus-5-6',
+    name: 'Claude Opus 5.6',
+    context: '1M',
+    efforts: [
+      'low',
+      'medium',
+      'high',
+      'xhigh',
+      'max'
+    ],
+    priceIn: 4,
+    priceOut: 20,
+    cacheRead: 0.2,
+    cacheWrite: 5,
+    plan: 'max',
+    bestFor: 'most intelligent Opus for agents and coding'
+  },
+  {
+    id: 'claude-opus-5-5',
+    name: 'Claude Opus 5.5',
+    context: '1M',
+    efforts: [
+      'low',
+      'medium',
+      'high',
+      'xhigh',
+      'max'
+    ],
+    priceIn: 4,
+    priceOut: 20,
+    cacheRead: 0.2,
+    cacheWrite: 5,
+    plan: 'max',
+    bestFor: 'most intelligent Opus for agents and coding'
   },
   {
     id: 'claude-opus-5',
@@ -672,7 +1140,7 @@ export const MODEL_CATALOG: CatalogEntry[] = [
     cacheRead: 0.5,
     cacheWrite: 6.25,
     plan: 'max',
-    bestFor: 'most intelligent Opus for agents and coding'
+    bestFor: 'prev flagship, still strong for agents and coding'
   },
   {
     id: 'claude-opus-4-8',
@@ -690,7 +1158,7 @@ export const MODEL_CATALOG: CatalogEntry[] = [
     cacheRead: 0.5,
     cacheWrite: 6.25,
     plan: 'max',
-    bestFor: 'prev flagship, still strong for agents and coding'
+    bestFor: 'older Opus, still strong for agents and coding'
   },
   {
     id: 'claude-opus-4-7',
@@ -711,6 +1179,24 @@ export const MODEL_CATALOG: CatalogEntry[] = [
     bestFor: 'older Opus, still strong for agents and coding'
   },
   {
+    id: 'claude-haiku-5-5',
+    name: 'Claude Haiku 5.5',
+    context: '1M',
+    efforts: [
+      'low',
+      'medium',
+      'high',
+      'xhigh',
+      'max'
+    ],
+    priceIn: 0.1,
+    priceOut: 0.5,
+    cacheRead: 0.01,
+    cacheWrite: 0.125,
+    plan: 'goat',
+    bestFor: 'fastest & most compact, great for quick tasks'
+  },
+  {
     id: 'claude-haiku-4-5-20251001',
     name: 'Claude Haiku 4.5',
     context: '200K',
@@ -720,7 +1206,7 @@ export const MODEL_CATALOG: CatalogEntry[] = [
     cacheRead: 0.1,
     cacheWrite: 1.25,
     plan: 'pro',
-    bestFor: 'fastest & most compact, great for quick tasks'
+    bestFor: 'prev Haiku, still fast for quick tasks'
   },
   {
     id: 'gpt-6-astra',
@@ -739,6 +1225,132 @@ export const MODEL_CATALOG: CatalogEntry[] = [
     cacheWrite: 12.5,
     plan: 'max',
     bestFor: 'most capable OpenAI model for demanding reasoning & agents'
+  },
+  {
+    id: 'gpt-6.3-astra',
+    name: 'GPT-6.3 Astra',
+    context: '1.05M',
+    efforts: [
+      'low',
+      'medium',
+      'high',
+      'xhigh',
+      'max'
+    ],
+    priceIn: 8,
+    priceOut: 40,
+    cacheRead: 0.4,
+    cacheWrite: 10,
+    plan: 'max',
+    bestFor: 'OpenAI flagship for complex coding, visual design & research'
+  },
+  {
+    id: 'gpt-6.2-astra',
+    name: 'GPT-6.2 Astra',
+    context: '1.05M',
+    efforts: [
+      'low',
+      'medium',
+      'high',
+      'xhigh',
+      'max'
+    ],
+    priceIn: 8,
+    priceOut: 40,
+    cacheRead: 0.4,
+    cacheWrite: 10,
+    plan: 'max',
+    bestFor: 'prev Astra, still strong for hard engineering & research'
+  },
+  {
+    id: 'gpt-6.2-sol',
+    name: 'GPT-6.2 Sol',
+    context: '1.05M',
+    efforts: [
+      'low',
+      'medium',
+      'high',
+      'xhigh',
+      'max'
+    ],
+    priceIn: 2,
+    priceOut: 10,
+    cacheRead: 0.1,
+    cacheWrite: 2.5,
+    plan: 'pro',
+    bestFor: 'efficient, versatile OpenAI model for everyday coding'
+  },
+  {
+    id: 'gpt-6.1-sol',
+    name: 'GPT-6.1 Sol',
+    context: '1.05M',
+    efforts: [
+      'low',
+      'medium',
+      'high',
+      'xhigh',
+      'max'
+    ],
+    priceIn: 2,
+    priceOut: 10,
+    cacheRead: 0.1,
+    cacheWrite: 2.5,
+    plan: 'max',
+    bestFor: 'near-Astra performance for complex work at a lower cost'
+  },
+  {
+    id: 'gpt-6.1-terra',
+    name: 'GPT-6.1 Terra',
+    context: '1.05M',
+    efforts: [
+      'low',
+      'medium',
+      'high',
+      'xhigh',
+      'max'
+    ],
+    priceIn: 1,
+    priceOut: 5,
+    cacheRead: 0.05,
+    cacheWrite: 1.25,
+    plan: 'pro',
+    bestFor: 'fast, efficient model for visual reasoning, computer use & writing'
+  },
+  {
+    id: 'gpt-6-sol',
+    name: 'GPT-6 Sol',
+    context: '1.05M',
+    efforts: [
+      'low',
+      'medium',
+      'high',
+      'xhigh',
+      'max'
+    ],
+    priceIn: 2,
+    priceOut: 10,
+    cacheRead: 0.2,
+    cacheWrite: 2.5,
+    plan: 'pro',
+    bestFor: 'built for complex coding & agentic workflows'
+  },
+  {
+    id: 'gpt-6-luna',
+    name: 'GPT-6 Luna',
+    context: '1.05M',
+    efforts: [
+      'low',
+      'medium',
+      'high',
+      'xhigh',
+      'max'
+    ],
+    priceIn: 0.1,
+    priceOut: 0.5,
+    cacheRead: 0.01,
+    cacheWrite: 0.125,
+    plan: 'go',
+    bestFor: 'most efficient OpenAI model for focused, high-volume tasks'
   },
   {
     id: 'gpt-5.6-sol',
@@ -860,6 +1472,72 @@ export const MODEL_CATALOG: CatalogEntry[] = [
     cacheWrite: 0,
     plan: 'pro',
     bestFor: 'fast, cost-effective model for everyday tasks'
+  },
+  {
+    id: 'google/gemini-helium',
+    name: 'Gemini Helium',
+    context: '1M',
+    efforts: [
+      'low',
+      'medium',
+      'high',
+      'xhigh'
+    ],
+    priceIn: 1.5,
+    priceOut: 7.5,
+    cacheRead: 0.075,
+    cacheWrite: null,
+    plan: 'goat',
+    bestFor: 'fast reasoning for high-volume work & parallel subagents'
+  },
+  {
+    id: 'google/gemini-4-carbon',
+    name: 'Gemini 4 Carbon',
+    context: '1M',
+    efforts: [
+      'low',
+      'medium',
+      'high'
+    ],
+    priceIn: 2,
+    priceOut: 10,
+    cacheRead: 0.1,
+    cacheWrite: null,
+    plan: 'pro',
+    bestFor: 'complex software engineering & sustained agent workflows'
+  },
+  {
+    id: 'google/gemini-4-neon',
+    name: 'Gemini 4 Neon',
+    context: '1M',
+    efforts: [
+      'low',
+      'medium',
+      'high',
+      'xhigh'
+    ],
+    priceIn: 3,
+    priceOut: 15,
+    cacheRead: 0.15,
+    cacheWrite: null,
+    plan: 'pro',
+    bestFor: 'fast multimodal reasoning for coding & agents'
+  },
+  {
+    id: 'google/gemini-4-argon',
+    name: 'Gemini 4 Argon',
+    context: '1M',
+    efforts: [
+      'low',
+      'medium',
+      'high'
+    ],
+    priceIn: 2,
+    priceOut: 10,
+    cacheRead: 0.1,
+    cacheWrite: null,
+    plan: 'pro',
+    bestFor: 'multimodal reasoning for documents and agent workflows'
   },
   {
     id: 'google/gemini-3.8-flash',
@@ -1007,23 +1685,6 @@ export const MODEL_CATALOG: CatalogEntry[] = [
     bestFor: 'coding-optimized for agentic workflows and large codebases'
   },
   {
-    id: 'meta/muse-spark-1.2-contributor',
-    name: 'Muse Spark 1.2 Contributor',
-    context: '1.05M',
-    efforts: [
-      'low',
-      'medium',
-      'high',
-      'xhigh'
-    ],
-    priceIn: 0.1,
-    priceOut: 0.2,
-    cacheRead: 0.002,
-    cacheWrite: null,
-    plan: 'go',
-    bestFor: 'Muse Spark 1.2 at ~95% off'
-  },
-  {
     id: 'meta/muse-spark-1.3',
     name: 'Muse Spark 1.3',
     context: '1.05M',
@@ -1042,8 +1703,24 @@ export const MODEL_CATALOG: CatalogEntry[] = [
     bestFor: 'multimodal reasoning for long-horizon agentic and coding workflows'
   },
   {
-    id: 'meta/muse-spark-1.3-contributor',
-    name: 'Muse Spark 1.3 Contributor',
+    id: 'meta/muse-spark-open',
+    name: 'Muse Spark Open',
+    context: '1.05M',
+    efforts: [
+      'low',
+      'medium',
+      'high'
+    ],
+    priceIn: 1.25,
+    priceOut: 4.25,
+    cacheRead: 0.15,
+    cacheWrite: null,
+    plan: 'go',
+    bestFor: 'open-weight Muse Spark for coding and agentic workflows'
+  },
+  {
+    id: 'meta/muse-wonder-1.0',
+    name: 'Muse Wonder',
     context: '1.05M',
     efforts: [
       'low',
@@ -1051,12 +1728,48 @@ export const MODEL_CATALOG: CatalogEntry[] = [
       'high',
       'xhigh'
     ],
+    priceIn: 4,
+    priceOut: 20,
+    cacheRead: 0.2,
+    cacheWrite: null,
+    plan: 'max',
+    bestFor: 'frontier coding, long-running agents and advanced computer use'
+  },
+  {
+    id: 'meta/muse-ember',
+    name: 'Muse Ember',
+    context: '1.05M',
+    efforts: [
+      'low',
+      'medium',
+      'high',
+      'xhigh',
+      'max'
+    ],
     priceIn: 0.1,
-    priceOut: 0.2,
+    priceOut: 0.5,
+    cacheRead: 0.004,
+    cacheWrite: null,
+    plan: 'go',
+    bestFor: 'multimodal reasoning for conversational and agentic work'
+  },
+  {
+    id: 'meta/muse-ember-1.1',
+    name: 'Muse Ember 1.1',
+    context: '1.05M',
+    efforts: [
+      'low',
+      'medium',
+      'high',
+      'xhigh',
+      'max'
+    ],
+    priceIn: 0.07,
+    priceOut: 0.35,
     cacheRead: 0.002,
     cacheWrite: null,
     plan: 'go',
-    bestFor: 'Muse Spark 1.3 at up to 95% off'
+    bestFor: 'multimodal reasoning for conversational and agentic work'
   },
   {
     id: 'xai/grok-4.5',
@@ -1090,6 +1803,73 @@ export const MODEL_CATALOG: CatalogEntry[] = [
     cacheWrite: null,
     plan: 'goat',
     bestFor: 'frontier performance on coding, knowledge work, and STEM'
+  },
+  {
+    id: 'xai/grok-4.7',
+    name: 'Grok 4.7',
+    context: '500K',
+    efforts: [
+      'low',
+      'medium',
+      'high',
+      'xhigh'
+    ],
+    priceIn: 2,
+    priceOut: 6,
+    cacheRead: 0.5,
+    cacheWrite: null,
+    plan: 'goat',
+    bestFor: 'coding and knowledge work, built for multi-hour tasks'
+  },
+  {
+    id: 'amazon/ergo-1.0',
+    name: 'Ergo 1.0',
+    context: '1.05M',
+    efforts: [
+      'low',
+      'medium',
+      'high',
+      'xhigh',
+      'max'
+    ],
+    priceIn: 1,
+    priceOut: 3,
+    cacheRead: 0.03,
+    cacheWrite: null,
+    plan: 'go',
+    bestFor: '1M context, adjustable reasoning, tool calling'
+  },
+  {
+    id: 'subquadratic/subq-savant-1.5',
+    name: 'SubQ Savant 1.5',
+    context: '4.19M',
+    efforts: [
+      'low',
+      'high',
+      'max'
+    ],
+    priceIn: 0.1,
+    priceOut: 0.5,
+    cacheRead: 0.01,
+    cacheWrite: null,
+    plan: 'go',
+    bestFor: 'long-context reasoning model with 4M context'
+  },
+  {
+    id: 'subquadratic/subq-savant-1.4',
+    name: 'SubQ Savant 1.4',
+    context: '4.19M',
+    efforts: [
+      'low',
+      'high',
+      'max'
+    ],
+    priceIn: 0.1,
+    priceOut: 0.5,
+    cacheRead: 0.01,
+    cacheWrite: null,
+    plan: 'go',
+    bestFor: 'long-context reasoning model with 4M context'
   }
 ];
 

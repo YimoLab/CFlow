@@ -1,6 +1,6 @@
 // 版本更新提醒：用鉴枢设计系统的 Modal 替代顶栏下方的提示条。
 // 桌面版由 Electron 桥推送更新状态；Docker 部署由服务端查询 GitHub Releases。
-// 提醒只负责引导，真正的下载/重启或手动升级仍在设置页的「软件更新」卡里完成。
+// 桌面版的「前往更新」直接启动下载/应用更新；Docker 部署去设置页看升级方法。
 import {
   useCallback, useEffect, useId, useRef, useState, type KeyboardEvent as ReactKeyboardEvent,
 } from 'react';
@@ -21,6 +21,10 @@ type Notice = {
   currentVersion: string;
   autoUpdate: boolean;
   ready: boolean;
+  canSelfUpdate: boolean;
+  canDownload: boolean;
+  error: string;
+  notes: string;
 };
 
 function readDismissed(key: string): string {
@@ -33,6 +37,40 @@ function storeDismissed(key: string, version: string) {
 
 function clearDismissed(key: string) {
   try { localStorage.removeItem(key); } catch { /* ignore */ }
+}
+
+function NoteText({ text }: { text: string }) {
+  const parts = text.split(/(\*\*[^*]+\*\*|\[[^\]]+\]\(https?:\/\/[^\s)]+\)|https?:\/\/[^\s<>()]+)/g).filter(Boolean);
+  return (
+    <>
+      {parts.map((part, i) => {
+        if (part.startsWith('**') && part.endsWith('**')) return <strong key={i}>{part.slice(2, -2)}</strong>;
+        const link = part.match(/^\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)$/);
+        if (link) return <a key={i} href={link[2]} target="_blank" rel="noreferrer">{link[1]}</a>;
+        if (/^https?:\/\//.test(part)) return <a key={i} href={part} target="_blank" rel="noreferrer">{part}</a>;
+        return <span key={i}>{part}</span>;
+      })}
+    </>
+  );
+}
+
+function UpdateNotes({ notes }: { notes: string }) {
+  const lines = notes.replace(/\r\n?/g, '\n').split('\n').map(line => line.trim()).filter(Boolean);
+  if (!lines.length) return null;
+  return (
+    <section className="ccp-update-notes" aria-label="版本更新内容">
+      <h3 className="ccp-update-notes__title">版本更新内容</h3>
+      <div className="ccp-update-notes__body">
+        {lines.map((line, i) => {
+          const heading = line.match(/^#{1,6}\s+(.*)$/);
+          const item = line.match(/^[-*+]\s+(.*)$/);
+          if (heading) return <p key={i} className="ccp-update-notes__heading"><NoteText text={heading[1]} /></p>;
+          if (item) return <p key={i} className="ccp-update-notes__item"><NoteText text={item[1]} /></p>;
+          return <p key={i} className="ccp-update-notes__line"><NoteText text={line} /></p>;
+        })}
+      </div>
+    </section>
+  );
 }
 
 function UpdateDialog({ notice, closing, onDismiss, onAction }: {
@@ -148,13 +186,21 @@ function UpdateDialog({ notice, closing, onDismiss, onAction }: {
           </button>
         </div>
         <div className="anx-modal__body">
-          <div className={`anx-alert ${ready ? 'anx-alert--ok' : 'anx-alert--info'}`}>
-            <ArrowUpCircle aria-hidden="true" />
-            <div className="anx-alert__body">
-              <p className="anx-alert__title">{alertTitle}</p>
-              {alertLines.map(line => <p key={line} className="anx-alert__text">{line}</p>)}
+          {notice.kind === 'docker' && (
+            <div className={`anx-alert ${ready ? 'anx-alert--ok' : 'anx-alert--info'}`}>
+              <ArrowUpCircle aria-hidden="true" />
+              <div className="anx-alert__body">
+                <p className="anx-alert__title">{alertTitle}</p>
+                {alertLines.map(line => <p key={line} className="anx-alert__text">{line}</p>)}
+              </div>
             </div>
-          </div>
+          )}
+          <UpdateNotes notes={notice.notes} />
+          {notice.kind === 'desktop' && notice.error && (
+            <div className="anx-alert anx-alert--danger ccp-update-error" role="alert">
+              <div className="anx-alert__body"><p className="anx-alert__text">{notice.error}</p></div>
+            </div>
+          )}
         </div>
         <div className="anx-modal__foot">
           <button type="button" className="anx-btn anx-btn--ghost" onClick={onDismiss}>暂不更新</button>
@@ -174,7 +220,7 @@ export function UpdateNotice({ dockerDeployment = false }: { dockerDeployment?: 
   const [dockerState, setDockerState] = useState<UpdateCheckResult | null>(null);
   const [desktopDismissed, setDesktopDismissed] = useState(() => readDismissed(DISMISS_KEY));
   const [dockerDismissed, setDockerDismissed] = useState(() => readDismissed(DOCKER_DISMISS_KEY));
-  // 点击「前往更新」只在本会话隐藏，用户去设置页处理；未更新就下次启动再提醒。
+  // Docker 部署的「查看更新方法」仍在本会话隐藏并去设置页；桌面版直接执行更新动作。
   const [sessionHidden, setSessionHidden] = useState('');
   const [closing, setClosing] = useState(false);
   const closingRef = useRef(false);
@@ -220,6 +266,10 @@ export function UpdateNotice({ dockerDeployment = false }: { dockerDeployment?: 
         currentVersion: s.currentVersion,
         autoUpdate: !!s.autoUpdate,
         ready: s.status === 'ready',
+        canSelfUpdate: !!s.canSelfUpdate,
+        canDownload: !!s.asset?.url,
+        error: s.error ?? '',
+        notes: typeof s.notes === 'string' ? s.notes : '',
       };
     }
   } else if (dockerDeployment) {
@@ -232,6 +282,10 @@ export function UpdateNotice({ dockerDeployment = false }: { dockerDeployment?: 
         currentVersion: s.currentVersion,
         autoUpdate: false,
         ready: false,
+        canSelfUpdate: false,
+        canDownload: false,
+        error: '',
+        notes: typeof s.notes === 'string' ? s.notes : '',
       };
     }
   }
@@ -265,7 +319,18 @@ export function UpdateNotice({ dockerDeployment = false }: { dockerDeployment?: 
     }, CLOSE_MS);
   }, [navigate]);
   const dismiss = useCallback(() => finish('dismiss'), [finish]);
-  const act = useCallback(() => finish('action'), [finish]);
+  const act = useCallback(() => {
+    const target = noticeRef.current;
+    if (!target || closingRef.current) return;
+    if (target.kind === 'docker') { finish('action'); return; }
+    if (target.ready) {
+      if (target.canSelfUpdate) void desktop?.applyUpdate();
+      else void desktop?.revealDownload();
+      return;
+    }
+    if (target.canDownload) void desktop?.downloadUpdate();
+    else void desktop?.openReleasePage();
+  }, [finish]);
 
   if (!notice) return null;
   return <UpdateDialog notice={notice} closing={closing} onDismiss={dismiss} onAction={act} />;

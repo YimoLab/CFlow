@@ -238,3 +238,36 @@ html[data-theme='dark'] .ccp-win-btn--close:active {
 .ccp-has-titlebar aside.w-52 {
   top: calc(var(--nav-gap) + var(--ccp-titlebar-h));
 }
+
+/* 更新弹窗的「版本更新内容」：沿用设计系统纸白描边面板的克制样式 */
+.ccp-update-notes {
+  margin-top: 16px;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--r);
+  background: var(--paper);
+}
+.ccp-update-notes__title {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.5;
+  color: var(--ink);
+}
+.ccp-update-notes__body {
+  max-height: 160px;
+  margin-top: 6px;
+  overflow-y: auto;
+  font-size: 13px;
+  line-height: 1.65;
+  color: var(--muted-text);
+  overflow-wrap: anywhere;
+}
+.ccp-update-notes__body p { margin: 0; }
+.ccp-update-notes__body p + p { margin-top: 4px; }
+.ccp-update-notes__heading { font-weight: 600; color: var(--ink); }
+.ccp-update-notes__item { padding-left: 1em; text-indent: -1em; }
+.ccp-update-notes__item::before { content: '• '; color: var(--muted); }
+.ccp-update-notes__body a { color: var(--link-text); text-decoration: underline; text-underline-offset: 2px; }
+.ccp-update-notes__body strong { font-weight: 600; color: var(--ink); }
+.ccp-update-error { margin-top: 12px; }
