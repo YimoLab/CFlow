@@ -193,7 +193,21 @@ export interface UpdateCheckResult {
   checkedAt: number;
   error: string | null;
 }
-export const fetchUpdateCheck = (force = false) => api<UpdateCheckResult>(`/admin/api/update-check${force ? '?force=1' : ''}`);
+
+type UpdateCheckListener = (result: UpdateCheckResult) => void;
+const updateCheckListeners = new Set<UpdateCheckListener>();
+
+/** 任何一次更新检查拿到的新结果都同步给关注者（全局更新弹窗与设置页卡片共享）。 */
+export function subscribeUpdateCheck(listener: UpdateCheckListener): () => void {
+  updateCheckListeners.add(listener);
+  return () => { updateCheckListeners.delete(listener); };
+}
+
+export async function fetchUpdateCheck(force = false): Promise<UpdateCheckResult> {
+  const result = await api<UpdateCheckResult>(`/admin/api/update-check${force ? '?force=1' : ''}`);
+  for (const listener of [...updateCheckListeners]) listener(result);
+  return result;
+}
 export const fetchLogs = (qs = '') => api<{ rows: RequestRow[]; total: number }>(`/admin/api/logs${qs}`);
 export const fetchUsage = (qs = '') => api<{ rows: UsageRow[] }>(`/admin/api/usage${qs}`);
 export const fetchUpstreamKeys = () => api<{ rows: UpstreamKey[] }>('/admin/api/upstream-keys');

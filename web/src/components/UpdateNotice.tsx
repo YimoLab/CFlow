@@ -7,7 +7,7 @@ import {
 import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import { ArrowUpCircle, X } from 'lucide-react';
-import { fetchUpdateCheck, type UpdateCheckResult } from '../api';
+import { fetchUpdateCheck, subscribeUpdateCheck, type UpdateCheckResult } from '../api';
 import { desktop, type DesktopUpdateState } from '../desktop';
 
 const DISMISS_KEY = 'ccp-update-dismissed';
@@ -249,10 +249,11 @@ export function UpdateNotice({ dockerDeployment = false }: { dockerDeployment?: 
   useEffect(() => {
     if (desktop || !dockerDeployment) return;
     let alive = true;
-    const load = () => fetchUpdateCheck().then(s => { if (alive) setDockerState(s); }).catch(() => {});
+    const unsubscribe = subscribeUpdateCheck(s => { if (alive) setDockerState(s); });
+    const load = () => { void fetchUpdateCheck().catch(() => {}); };
     load();
     const timer = window.setInterval(load, 30 * 60 * 1000);
-    return () => { alive = false; window.clearInterval(timer); };
+    return () => { alive = false; window.clearInterval(timer); unsubscribe(); };
   }, [dockerDeployment]);
 
   let notice: Notice | null = null;
