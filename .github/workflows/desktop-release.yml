@@ -101,6 +101,15 @@ jobs:
     needs: build-desktop
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Generate release notes
+        run: |
+          node scripts/release-notes.mjs "${GITHUB_REF_NAME}" > release-notes.md
+          cat release-notes.md
+
       - name: Download all artifacts
         uses: actions/download-artifact@v4
         with:
@@ -115,9 +124,11 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: |
           ls -R artifacts
-          gh release create "${GITHUB_REF_NAME}" \
+          if ! gh release create "${GITHUB_REF_NAME}" \
             --title "${GITHUB_REF_NAME}" \
-            --generate-notes \
-            artifacts/*.dmg artifacts/*.exe artifacts/*-mac.zip artifacts/*-Update-*.zip \
-          || gh release upload "${GITHUB_REF_NAME}" \
-            artifacts/*.dmg artifacts/*.exe artifacts/*-mac.zip artifacts/*-Update-*.zip --clobber
+            --notes-file release-notes.md \
+            artifacts/*.dmg artifacts/*.exe artifacts/*-mac.zip artifacts/*-Update-*.zip; then
+            gh release edit "${GITHUB_REF_NAME}" --notes-file release-notes.md
+            gh release upload "${GITHUB_REF_NAME}" \
+              artifacts/*.dmg artifacts/*.exe artifacts/*-mac.zip artifacts/*-Update-*.zip --clobber
+          fi
