@@ -13,14 +13,14 @@ export function DockerUpdateCard() {
 
   const load = async (force: boolean) => {
     setBusy(true); setErr('');
-    try { setSt(await fetchUpdateCheck(force)); }
+    try { setSt(await fetchUpdateCheck(force, 'manual')); }
     catch (e) { setErr((e as Error).message || '检查更新失败'); }
     finally { setBusy(false); }
   };
 
   useEffect(() => {
     let alive = true;
-    fetchUpdateCheck().then(s => { if (alive) setSt(s); })
+    fetchUpdateCheck(false, 'manual').then(s => { if (alive) setSt(s); })
       .catch(e => { if (alive) setErr((e as Error).message || '检查更新失败'); });
     return () => { alive = false; };
   }, []);

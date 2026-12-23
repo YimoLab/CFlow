@@ -7,6 +7,7 @@ export interface DesktopUpdateState {
   platform: string;
   currentVersion: string;
   autoUpdate: boolean;    // 可选:有新版自动下载并重启安装(默认关)
+  manualCheck?: boolean;   // 最近一次检查由设置页手动触发:不弹全局更新弹窗
   status: 'idle' | 'checking' | 'uptodate' | 'available' | 'downloading' | 'ready' | 'applying';
   checkedAt: number | null;
   latestVersion: string | null;

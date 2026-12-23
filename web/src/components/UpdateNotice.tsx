@@ -14,6 +14,9 @@ const DISMISS_KEY = 'ccp-update-dismissed';
 const DOCKER_DISMISS_KEY = 'ccp-docker-update-dismissed';
 // 与鉴枢设计系统的浮层关闭节奏一致：挂 is-closing 播完退场动画后再卸载。
 const CLOSE_MS = 190;
+// 启动后稍等页面稳定再自动检查；此后每 30 分钟自动检查一次。
+const STARTUP_CHECK_DELAY_MS = 5_000;
+const AUTO_CHECK_INTERVAL_MS = 30 * 60 * 1000;
 
 type Notice = {
   kind: 'desktop' | 'docker';
@@ -249,17 +252,21 @@ export function UpdateNotice({ dockerDeployment = false }: { dockerDeployment?: 
   useEffect(() => {
     if (desktop || !dockerDeployment) return;
     let alive = true;
-    const unsubscribe = subscribeUpdateCheck(s => { if (alive) setDockerState(s); });
-    const load = () => { void fetchUpdateCheck().catch(() => {}); };
-    load();
-    const timer = window.setInterval(load, 30 * 60 * 1000);
-    return () => { alive = false; window.clearInterval(timer); unsubscribe(); };
+    const unsubscribe = subscribeUpdateCheck((s, source) => {
+      // 只有自动检查（启动 / 定时）才驱动弹窗；设置页手动「检查更新」不应弹。
+      if (alive && source === 'auto') setDockerState(s);
+    });
+    const load = (force = false) => { void fetchUpdateCheck(force, 'auto').catch(() => {}); };
+    const startup = window.setTimeout(() => load(true), STARTUP_CHECK_DELAY_MS);
+    const timer = window.setInterval(() => load(false), AUTO_CHECK_INTERVAL_MS);
+    return () => { alive = false; window.clearTimeout(startup); window.clearInterval(timer); unsubscribe(); };
   }, [dockerDeployment]);
 
   let notice: Notice | null = null;
   if (desktop) {
     const s = desktopState;
     if (s && (s.status === 'available' || s.status === 'ready') && s.latestVersion
+      && !s.manualCheck
       && s.latestVersion !== desktopDismissed && s.latestVersion !== sessionHidden) {
       notice = {
         kind: 'desktop',

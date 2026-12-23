@@ -194,18 +194,22 @@ export interface UpdateCheckResult {
   error: string | null;
 }
 
-type UpdateCheckListener = (result: UpdateCheckResult) => void;
+export type UpdateCheckSource = 'auto' | 'manual';
+type UpdateCheckListener = (result: UpdateCheckResult, source: UpdateCheckSource) => void;
 const updateCheckListeners = new Set<UpdateCheckListener>();
 
-/** 任何一次更新检查拿到的新结果都同步给关注者（全局更新弹窗与设置页卡片共享）。 */
+/**
+ * 更新检查结果订阅。只有 source === 'auto' 的自动检查（启动 / 定时）才驱动全局弹窗；
+ * 设置页的「检查更新」传 'manual'，只更新设置页卡片，不再弹窗。
+ */
 export function subscribeUpdateCheck(listener: UpdateCheckListener): () => void {
   updateCheckListeners.add(listener);
   return () => { updateCheckListeners.delete(listener); };
 }
 
-export async function fetchUpdateCheck(force = false): Promise<UpdateCheckResult> {
+export async function fetchUpdateCheck(force = false, source: UpdateCheckSource = 'auto'): Promise<UpdateCheckResult> {
   const result = await api<UpdateCheckResult>(`/admin/api/update-check${force ? '?force=1' : ''}`);
-  for (const listener of [...updateCheckListeners]) listener(result);
+  for (const listener of [...updateCheckListeners]) listener(result, source);
   return result;
 }
 export const fetchLogs = (qs = '') => api<{ rows: RequestRow[]; total: number }>(`/admin/api/logs${qs}`);

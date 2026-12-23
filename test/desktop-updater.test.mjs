@@ -325,3 +325,16 @@ test('自动更新:没有 sha256 digest 的资产不自动安装', { skip: proce
     assert.equal(h.upd.state.status, 'available');
   } finally { h.restore(); }
 });
+
+test('状态机:手动检查标记 manualCheck,自动检查清掉它(设置页不弹全局弹窗)', async () => {
+  const rel = releaseJson('0.2.15');
+  const h = stubUpdater({ fetchImpl: async () => new Response(JSON.stringify(rel), { headers: { 'content-type': 'application/json' } }) });
+  try {
+    assert.equal(h.upd.state.manualCheck, false);
+    const s1 = await h.upd.check(true);
+    assert.equal(s1.status, 'available');
+    assert.equal(s1.manualCheck, true);
+    const s2 = await h.upd.check(false);
+    assert.equal(s2.manualCheck, false);
+  } finally { h.restore(); }
+});

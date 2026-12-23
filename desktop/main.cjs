@@ -302,7 +302,7 @@ function setupUpdater() {
   ipcMain.handle('ccp:update-set-auto', (_e, enabled) => updater.setAutoUpdate(enabled === true));
   ipcMain.handle('ccp:update-reveal', () => updater.revealDownloaded());
   ipcMain.handle('ccp:update-open-release', () => shell.openExternal(updater.releasePage));
-  updater.startAutoCheck(); // 打包后:启动 30s 首查 + 每 6h 轮询,全部静默
+  updater.startAutoCheck(); // 打包后:启动 5s 首查 + 每 6h 轮询,全部静默
 }
 
 // ── 自定义窗口标题栏(仅非 macOS) ─────────────────────────────

@@ -216,6 +216,7 @@ function createUpdater(ctx) {
     platform,
     currentVersion,
     autoUpdate: autoUpdateOn,
+    manualCheck: false,
     status: 'idle',
     checkedAt: null,
     latestVersion: null,
@@ -294,7 +295,7 @@ function createUpdater(ctx) {
   async function check(manual = false) {
     if (['downloading', 'applying', 'checking'].includes(state.status)) return state;
     const prev = state.status;
-    if (manual) setState({ status: 'checking', error: null });
+    if (manual) setState({ status: 'checking', error: null, manualCheck: true });
     try {
       const rel = await fetchJson(API_LATEST);
       const latest = typeof rel.tag_name === 'string' ? rel.tag_name.replace(/^v/, '') : '';
@@ -306,6 +307,7 @@ function createUpdater(ctx) {
       const asset = pickAsset(rel, platform, process.arch, productName, isNsisInstall ? 'nsis' : 'portable');
       setState({
         status: sameReady ? 'ready' : newer ? 'available' : 'uptodate',
+        manualCheck: manual,
         checkedAt: Date.now(),
         latestVersion: latest,
         releaseUrl: typeof rel.html_url === 'string' ? rel.html_url : RELEASE_PAGE,
@@ -325,8 +327,8 @@ function createUpdater(ctx) {
       return state;
     } catch (e) {
       log(`update check failed: ${e.message}`);
-      if (manual) setState({ status: prev === 'checking' ? 'idle' : prev, error: `检查更新失败:${e.message}` });
-      else setState({ status: prev }); // 静默跳过,保持原状态
+      if (manual) setState({ status: prev === 'checking' ? 'idle' : prev, error: `检查更新失败:${e.message}`, manualCheck: manual });
+      else setState({ status: prev, manualCheck: manual }); // 静默跳过,保持原状态
       return state;
     }
   }
@@ -473,7 +475,7 @@ function createUpdater(ctx) {
   function startAutoCheck() {
     if (!app.isPackaged || timer) return;
     const tick = () => { check(false).catch(() => {}); };
-    setTimeout(tick, 30_000).unref?.();  // 启动后 30s 首查
+    setTimeout(tick, 5_000).unref?.();  // 启动后 5s 首查
     timer = setInterval(tick, CHECK_INTERVAL_MS);
     timer.unref?.();
   }
