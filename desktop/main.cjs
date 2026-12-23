@@ -190,6 +190,7 @@ let appLoaded = false;
 function showWindow(uiHost, port) {
   let fresh = false;
   if (win && !win.isDestroyed()) {
+    if (win.isMinimized()) win.restore();
     if (!win.isVisible()) win.show();
     win.focus();
   } else {
@@ -208,7 +209,7 @@ function createTray(uiHost, port) {
   const icon = nativeImage.createFromPath(iconPath).resize({ width: 16, height: 16 });
   tray = new Tray(icon);
   refreshTrayMenu();
-  tray.on('click', () => (win && !win.isDestroyed() ? (win.isVisible() ? win.focus() : win.show()) : showWindow(uiHost, port)));
+  tray.on('click', () => showWindow(uiHost, port));
   // Windows 气泡点击 = 查看新版本 → 打开管理界面(设置页有更新卡片)
   tray.on('balloon-click', () => showWindow(uiHost, port));
 }
@@ -363,6 +364,13 @@ app.on('window-all-closed', e => e.preventDefault?.()); // 托盘常驻,不随�
 app.on('before-quit', () => { app.isQuitting = true; stopServer(); });
 app.on('quit', () => stopServer());
 app.on('second-instance', () => { if (win) { win.show(); win.focus(); } });
+
+// macOS:关窗只是隐藏窗口(见 createWindow 的 close 处理);再点程序坞图标时
+// Electron 发 app 的 activate 事件。没有这个监听就点了没反应,这里把窗口调回来。
+app.on('activate', () => {
+  if (serverPort) showWindow(trayCtx.uiHost, trayCtx.port);
+  else if (win && !win.isDestroyed()) { win.show(); win.focus(); }
+});
 
 // ── 启动流程 ───────────────────────────────────────────────
 // 窗口先行:whenReady 立即建窗显示内联 splash(不依赖服务),
