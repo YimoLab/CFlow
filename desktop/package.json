@@ -1,7 +1,7 @@
 {
   "name": "cflow-desktop",
   "productName": "CFlow",
-  "version": "0.1.17",
+  "version": "0.1.18",
   "description": "Command Code 订阅反代桌面版(服务 + 管理界面)",
   "private": true,
   "main": "main.cjs",
