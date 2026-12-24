@@ -380,8 +380,8 @@ function buildResponsesObject(responseId, model, created, fullText, thinkingText
   };
 }
 
-function sendResponsesError(res, status, type, message, retryAfter, param, code = null) {
-  const body = { error: { message, type, code: code ?? null, param: param ?? null } };
+function sendResponsesError(res, status, type, message, retryAfter, param, code = null, extra = null) {
+  const body = { error: { message, type, code: code ?? null, param: param ?? null, ...(extra || {}) } };
   if (retryAfter !== undefined) body.retry_after = retryAfter;
   sendJSON(res, status, body);
 }
@@ -701,8 +701,16 @@ async function handleResponses(req, res) {
       const errorText = await ccResponse.text().catch(() => '');
       const mapped = mapCcError(ccResponse.status, errorText);
       t.errorType = upstreamErrorType(mapped);
-      log('error', 'CC API error', { status: ccResponse.status, path: '/v1/responses', code: mapped.code, body: summarizeUpstreamError(errorText) });
-      sendResponsesError(res, mapped.status, mapped.body.error.type, mapped.body.error.message, mapped.body.retry_after);
+      log('error', 'CC API error', {
+        status: ccResponse.status, path: '/v1/responses', code: mapped.code,
+        ...(mapped.minVersion ? { minVersion: mapped.minVersion } : {}),
+        ...(mapped.docs ? { docs: mapped.docs } : {}),
+        body: summarizeUpstreamError(errorText),
+      });
+      const extra = mapped.code === 'upgrade_required'
+        ? { code: mapped.code, ...(mapped.minVersion ? { minVersion: mapped.minVersion } : {}), ...(mapped.docs ? { docs: mapped.docs } : {}) }
+        : null;
+      sendResponsesError(res, mapped.status, mapped.body.error.type, mapped.body.error.message, mapped.body.retry_after, undefined, undefined, extra);
       return;
     }
 
@@ -900,7 +908,7 @@ async function handleResponses(req, res) {
             // 'Unknown CC event type'，线上刷屏、把真正的错误淹掉。
             case 'text-start': case 'text-end': case 'start': case 'start-step':
             case 'reasoning-start': case 'reasoning-end':
-            case 'provider-metadata': case 'tool-input-start': case 'tool-input-delta': case 'tool-input-end':
+            case 'provider-metadata': case 'cache-write-tokens': case 'tool-input-start': case 'tool-input-delta': case 'tool-input-end':
             case 'tool-error':
               // Silent - no user-visible content
               break;

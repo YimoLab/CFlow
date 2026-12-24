@@ -43,7 +43,7 @@ async function usageGet(path, params, apiKey) {
   const qs = params
     ? '?' + new URLSearchParams(Object.entries(params).filter(([, v]) => v != null)).toString()
     : '';
-  const res = await fetch(apiUrl(`${path}${qs}`), {
+  const res = await fetch(apiUrl(`/alpha${path}${qs}`), {
     headers: {
       'Authorization': `Bearer ${apiKey}`,
       'User-Agent': 'cli',

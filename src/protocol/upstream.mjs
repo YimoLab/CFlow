@@ -5,21 +5,17 @@ import { CFG, DEFAULT_CLIENT_VERSION } from '../config.mjs';
 import { slugifyProjectPath, DEVICE_PROFILE } from './fingerprint.mjs';
 import { getSessionId } from './session.mjs';
 import { log, summarizeUpstreamError } from '../log.mjs';
-// 本代理**实际实现**的 wire 协议形状对齐 command-code@1.53.1；但上游自 1.96.0 起
-// 按 x-command-code-version 做最低版本闸门。把「对外自报的客户端版本」与「实际协议形状」
-// 拆开：默认自报 1.96.2（config.clientVersion / CC_CLIENT_VERSION），信封仍按 1.53.1 发送。
-// 上游再抬门槛时只需改 clientVersion，无需重写整套协议。
-const CC_PROTOCOL_VERSION = '1.53.1';
+// 本代理**实际实现**的 wire 协议形状对齐 command-code@1.96.2；1.95.0 起端点改名到 /v1，
+// 旧的 /alpha 前缀已废弃。clientVersion 仍可单独覆写。
+const CC_PROTOCOL_VERSION = '1.96.2';
 const CLIENT_VERSION_RE = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/;
 const CC_VERSION_REFRESH_MS = 24 * 60 * 60 * 1000; // 24h — 检查一次是否发生漂移
 let lastInvalidClientVersion = null;
 
-// 上游路由前缀壳：1.53.1 是 /alpha，1.95.0 起官方 CLI 改走 /v1。
-// 默认保持 alpha（现有 wire 契约不变）；若上游只保留 /v1，设 CC_API_PREFIX=v1。
+// 1.95.0 起官方 CLI 改走 /v1，旧 /alpha 前缀已废弃（1.96.2 对齐）。
 function apiUrl(path) {
-  const prefix = String(CFG.apiPrefix || 'alpha').replace(/^\/+|\/+$/g, '');
   const suffix = path.startsWith('/') ? path : `/${path}`;
-  return `${CFG.apiBase}/${prefix}${suffix}`;
+  return `${CFG.apiBase}${suffix}`;
 }
 
 function getClientVersion() {
@@ -222,20 +218,37 @@ const CC_STATUS_MAP = {
 };
 
 function mapCcError(ccStatus, ccBody) {
-  const mapped = CC_STATUS_MAP[ccStatus] || { status: 502, type: 'upstream_error' };
+  let mapped = CC_STATUS_MAP[ccStatus] || { status: 502, type: 'upstream_error' };
   let message = `CC API error (${ccStatus})`;
   let code = null;
+  let minVersion = null;
+  let docs = null;
 
   if (ccBody) {
     try {
       const parsed = JSON.parse(ccBody);
       message = parsed.error?.message || parsed.message || message;
-      // 上游错误体：{"success":false,"error":{"code":"BAD_REQUEST"|"USAGE_EXCEEDED",...}}
-      // code 是上游的机器可读错误分类（BAD_REQUEST / USAGE_EXCEEDED 等），透出来便于下游 SDK 与运维判定
+      // 上游错误体：{"success":false,"error":{"code":"BAD_REQUEST"|"USAGE_EXCEEDED"|"upgrade_required",...}}
+      // code 是上游的机器可读错误分类（BAD_REQUEST / USAGE_EXCEEDED / upgrade_required 等），透出来便于下游 SDK 与运维判定
       code = parsed.error?.code || parsed.code || null;
+      minVersion = parsed.error?.minVersion || parsed.minVersion || null;
+      docs = parsed.error?.docs || parsed.docs || null;
     } catch {
       message = ccBody.slice(0, 200) || message;
     }
+  }
+
+  // 上游 403 upgrade_required 表示 CLI 版本过低，而非 API key 鉴权失败（issue #76）：
+  // 保留 403 并透出 code / minVersion / docs，避免被误映成 401 authentication_error。
+  if (ccStatus === 403 && code === 'upgrade_required') {
+    const extra = { code, ...(minVersion ? { minVersion } : {}), ...(docs ? { docs } : {}) };
+    return {
+      status: 403,
+      code,
+      minVersion,
+      docs,
+      body: { error: { message, type: 'upgrade_required', ...extra } },
+    };
   }
 
   if (ccStatus === 401 && /this version of command code is no longer supported/i.test(message)) {
@@ -288,6 +301,8 @@ function upstreamErrorType(mapped) {
 function mapCcEventError(event) {
   const message = event.error?.message || event.message || 'Unknown CC error';
   const code = event.error?.code || event.code || null;
+  const minVersion = event.error?.minVersion || event.minVersion || null;
+  const docs = event.error?.docs || event.docs || null;
   // 上游 error 事件除了 message 还可能自带 statusCode / isRetryable ——
   // CLI 的 readStreamErrorEvent 读的正是这两个字段，取值链是
   //   parseEmbeddedErrorJSON(message)?.status ?? error.statusCode ?? null
@@ -300,6 +315,18 @@ function mapCcEventError(event) {
     : (Number.isInteger(event.error?.statusCode) ? event.error.statusCode : null);
   const ccStatus = reportedStatus ?? 502;
   const mapped = CC_STATUS_MAP[ccStatus] || { status: 502, type: 'upstream_error' };
+
+  if (ccStatus === 403 && code === 'upgrade_required') {
+    const extra = { code, ...(minVersion ? { minVersion } : {}), ...(docs ? { docs } : {}) };
+    return {
+      status: 403,
+      code,
+      minVersion,
+      docs,
+      reportedStatus,
+      body: { error: { message, type: 'upgrade_required', ...extra } },
+    };
+  }
 
   // 与 mapCcError 保持一致：终态为 429 时带上 retry_after，
   // 否则客户端 SDK 拿不到退避提示（402 也映射成 429，一视同仁）
@@ -318,7 +345,7 @@ function mapCcEventError(event) {
 // ── 流式转发 ────────────────────────────────────────
 
 async function forwardToCC(body, apiKey, incomingHeaders = {}, signal, promptCacheKey) {
-  const url = apiUrl('/generate');
+  const url = apiUrl('/v1/generate');
   const traceparent = generateTraceparent();
   const sessionId = getSessionId(incomingHeaders, apiKey, promptCacheKey, body);
   // CLI 的 toWireThreadId：只有合法 UUID 才放进信封，否则整个键省略。

@@ -445,7 +445,7 @@ async function* createAnthropicSseTranslator(response, model, messageId, ctx) {
             break;
           }
 
-          case 'reasoning-end': case 'provider-metadata': case 'tool-input-start': case 'tool-input-delta': case 'tool-input-end': case 'tool-error': case 'text-end':
+          case 'reasoning-end': case 'provider-metadata': case 'cache-write-tokens': case 'tool-input-start': case 'tool-input-delta': case 'tool-input-end': case 'tool-error': case 'text-end':
             // Silent - no user-visible content
             break;
           default:
@@ -503,8 +503,8 @@ async function* createAnthropicSseTranslator(response, model, messageId, ctx) {
   }
 }
 
-function sendAnthropicError(res, status, type, message, retryAfter) {
-  const body = { type: 'error', error: { type, message } };
+function sendAnthropicError(res, status, type, message, retryAfter, extra = null) {
+  const body = { type: 'error', error: { type, message, ...(extra || {}) } };
   const headers = { 'Content-Type': 'application/json' };
   if (retryAfter !== undefined) {
     body.retry_after = retryAfter;
@@ -594,8 +594,16 @@ async function handleMessages(req, res) {
       const errorText = await ccResponse.text().catch(() => '');
       const mapped = mapCcError(ccResponse.status, errorText);
       t.errorType = upstreamErrorType(mapped);
-      log('error', 'CC API error (Anthropic)', { status: ccResponse.status, code: mapped.code, body: summarizeUpstreamError(errorText) });
-      sendAnthropicError(res, mapped.status, mapped.body.error.type, mapped.body.error.message);
+      log('error', 'CC API error (Anthropic)', {
+        status: ccResponse.status, code: mapped.code,
+        ...(mapped.minVersion ? { minVersion: mapped.minVersion } : {}),
+        ...(mapped.docs ? { docs: mapped.docs } : {}),
+        body: summarizeUpstreamError(errorText),
+      });
+      const extra = mapped.code === 'upgrade_required'
+        ? { code: mapped.code, ...(mapped.minVersion ? { minVersion: mapped.minVersion } : {}), ...(mapped.docs ? { docs: mapped.docs } : {}) }
+        : null;
+      sendAnthropicError(res, mapped.status, mapped.body.error.type, mapped.body.error.message, mapped.body.retry_after, extra);
       return;
     }
 
@@ -795,7 +803,7 @@ async function handleMessages(req, res) {
               // 于是线上刷屏。它们本身不携带内容（内容在 text-delta），纯粹是噪音。
               case 'text-start': case 'text-end': case 'start': case 'start-step':
               case 'reasoning-start': case 'reasoning-end':
-              case 'provider-metadata': case 'tool-input-start': case 'tool-input-delta': case 'tool-input-end':
+              case 'provider-metadata': case 'cache-write-tokens': case 'tool-input-start': case 'tool-input-delta': case 'tool-input-end':
               case 'tool-error':
                 // Silent - no user-visible content
                 break;

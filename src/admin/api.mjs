@@ -309,7 +309,7 @@ export function createAdminApi({ getInflight = () => 0 } = {}) {
         // 死 key 会探活「成功」而请求全 401(issue #14)。/alpha/whoami 无效 key 回
         // 401 UNAUTHORIZED,还能顺带带出账户名。
         try {
-          const r = await fetch(apiUrl('/whoami?limits=1'), {
+          const r = await fetch(apiUrl('/alpha/whoami?limits=1'), {
             headers: {
               Authorization: `Bearer ${upstream.api_key}`,
               'User-Agent': 'cli',

@@ -35,7 +35,7 @@ const mock = await startMockUpstream({
   onRequest: (req, res) => {
     const auth = req.headers['authorization'];
     const isA = auth === `Bearer ${KEY_A}`;
-    if (versionRejected && req.url === '/alpha/generate') {
+    if (versionRejected && req.url === '/v1/generate') {
       res.writeHead(401, { 'Content-Type': 'application/json' });
       res.end(JSON.stringify({ error: { message: 'This version of Command Code is no longer supported. Upgrade to the latest version (1.96.0 or later)' } }));
       return false;
@@ -95,7 +95,7 @@ after(async () => {
 const chat = (auth = token) => proxy.post('/v1/chat/completions',
   { model: 'm', messages: [{ role: 'user', content: 'hi' }] },
   { Authorization: `Bearer ${auth}` });
-const genAuths = () => mock.seen.filter(s => s.url === '/alpha/generate').map(s => s.headers['authorization']);
+const genAuths = () => mock.seen.filter(s => s.url === '/v1/generate').map(s => s.headers['authorization']);
 const hitsA = () => genAuths().filter(a => a === `Bearer ${KEY_A}`).length;
 const rowA = async () => (await (await proxy.get('/admin/api/account-usage')).json()).rows.find(r => r.name === '账户A');
 const statusOf = (name) => {

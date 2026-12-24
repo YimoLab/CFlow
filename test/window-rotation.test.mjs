@@ -51,7 +51,7 @@ const mock = await startMockUpstream({
       }));
       return false;
     }
-    return; // /alpha/generate 走默认正常应答
+    return; // /v1/generate 走默认正常应答
   },
 });
 
@@ -76,7 +76,7 @@ after(async () => {
 const chat = () => proxy.post('/v1/chat/completions',
   { model: 'm', messages: [{ role: 'user', content: 'hi' }] },
   { Authorization: `Bearer ${token}` });
-const genAuths = () => mock.seen.filter(s => s.url === '/alpha/generate').map(s => s.headers['authorization']);
+const genAuths = () => mock.seen.filter(s => s.url === '/v1/generate').map(s => s.headers['authorization']);
 const statusOf = (name) => {
   // 代理进程并发写(touch/telemetry)会短暂持锁:读侧重试兜底
   for (let i = 0; ; i++) {
@@ -154,7 +154,7 @@ test('window-rotation:瞬态 429(无 USAGE_EXCEEDED/无 window)不轮转', async
   // 独立 mock + 代理,避免污染共享状态
   const mock2 = await startMockUpstream({
     onRequest: (req, res) => {
-      if (req.url === '/alpha/generate') {
+      if (req.url === '/v1/generate') {
         res.writeHead(429, { 'Content-Type': 'application/json' });
         res.end('{"error":{"message":"slow down"}}');
         return false;

@@ -36,7 +36,7 @@
 - **三协议全兼容**：OpenAI Chat Completions、OpenAI Responses、Anthropic Messages，SSE 流式与非流式皆可。
 - **完整的协议细节**：工具调用、多模态图片输入、`reasoning_effort`、缓存命中计量、thinking 签名伪装。
 - **Responses 多模态与保活**：工具截图按 CC 的 image 块发出（不把 base64 当文本分词），用户图片和并行工具调用图片都保留；工具截图按 `CC_MAX_TOOL_IMAGE_MB` 预算裁剪。流式请求提前发 `response.created`/`in_progress` 并每 5s 发 SSE 心跳，零输出报 `response.failed` 而不是谎报成功。
-- **确定性设备指纹**：每个 key 对应一台固定设备，对齐官方 CLI 1.53.1 的流量形态；「设备指纹」页可可视化查验。
+- **确定性设备指纹**：每个 key 对应一台固定设备，对齐官方 CLI 1.96.2 的流量形态；「设备指纹」页可可视化查验。
 - **不会白等**：零输出 / 连续超时响应自动转 429，让下游 SDK 自动重试（流式 `/v1/responses` 若已提前发出 `response.created`，则按协议报 `response.failed`）；上游闪断（尚未向客户端写字节前）自动重试；客户端断连时真实中止上游。
 - **客户端密钥体系**：`sk-ccp-*` 密钥（哈希存储、显式绑定上游 key、可吊销），也支持 `user_*` 直通。
 - **Web 管理台**：实时请求日志（SSE）、用量聚合、密钥管理、协议漂移告警、账号用量矩阵与模型价目。
@@ -205,7 +205,7 @@ npm test                   # 176 个测试（mock 上游，无需真实 key）
 
 上游密钥（`user_*`）有两种来路：
 
-1. **已安装 commandcode 命令行并登录过**（Go 订阅用户的推荐路径）：打开管理界面「密钥管理」，软件会自动检测本机 CLI 登录（`~/.commandcode/auth.json`），点「一键导入」即可。Go 套餐没有 Provider API 权限，但 CLI 使用的 `user_*` 密钥在代理所走的 `/alpha/generate` 端点上完全可用——这正是本软件能把 Go 订阅反代出来的原因。注意：检测的是**代理进程所在机器**的文件系统，服务器 / Docker 部署时需把宿主机的凭证目录挂载进容器（见「方式一：Docker」），在你自己电脑上 `cmd login` 是检测不到的；不方便挂载就直接用「批量导入」。
+1. **已安装 commandcode 命令行并登录过**（Go 订阅用户的推荐路径）：打开管理界面「密钥管理」，软件会自动检测本机 CLI 登录（`~/.commandcode/auth.json`），点「一键导入」即可。Go 套餐没有 Provider API 权限，但 CLI 使用的 `user_*` 密钥在代理所走的 `/v1/generate` 端点上完全可用——这正是本软件能把 Go 订阅反代出来的原因。注意：检测的是**代理进程所在机器**的文件系统，服务器 / Docker 部署时需把宿主机的凭证目录挂载进容器（见「方式一：Docker」），在你自己电脑上 `cmd login` 是检测不到的；不方便挂载就直接用「批量导入」。
 2. **多账户**：推荐「批量导入」——在 commandcode.ai 网页后台（Studio → API keys）为每个账号生成 / 复制密钥，回到「密钥管理」点「批量导入」，一行一个粘贴即可，无需在 CLI 里退出重登；名称自动取各账号的 commandcode 账户名，重复导入自动去重。也可在 CLI 里 `cmd login` 切换账号后点「一键导入」逐个叠加。
 
 拿到上游密钥后，创建客户端密钥 `sk-ccp-*` 给 harness 使用（或直接使用 `user_*` 直通模式）。
@@ -313,8 +313,7 @@ Windows 设备身份**——CPU / 内存 / 时区 / MAC / MachineGuid / 主机�
 | `port` | `3050` | 监听端口（env `PORT`） |
 | `host` | `127.0.0.1` | 监听地址（env `HOST`）；改 `0.0.0.0` / 局域网 IP 即对局域网开放代理与管理界面（桌面版同样生效，见「安全与部署」） |
 | `apiBase` | `https://api.commandcode.ai` | 上游地址（env `CC_API_BASE`） |
-| `apiPrefix` | `alpha` | 上游路由前缀（env `CC_API_PREFIX`）；1.53.1 用 `alpha`，1.95.0 起官方 CLI 改走 `v1` |
-| `clientVersion` | `1.96.2` | 对外自报的 CLI 版本（env `CC_CLIENT_VERSION`），过上游最低版本闸门；信封形状仍为 1.53.1 |
+| `clientVersion` | `1.96.2` | 对外自报的 CLI 版本（env `CC_CLIENT_VERSION`），过上游最低版本闸门；协议形状同为 1.96.2 |
 | `projectSlug` | `cflow` | x-project-slug（env `PROJECT_SLUG`） |
 | `apiKey` | 空 | 上游 key 兜底：请求不带凭据时使用（env 无，仅配置） |
 | `logFile` / `logLevel` | 空 / `info` | 日志文件与级别（env `LOG_FILE`） |
@@ -329,9 +328,8 @@ Windows 设备身份**——CPU / 内存 / 时区 / MAC / MachineGuid / 主机�
 | `logRetentionDays` | `30` | 请求日志保留天数 |
 | `titlebarStyle` | `auto` | 桌面版标题栏风格：`auto` / `windows` 为 Windows 自绘，`mac` 为仿 macOS 交通灯；仅非 macOS 生效，macOS 始终使用系统原生标题栏 |
 
-上游自 1.96.0 起按 `x-command-code-version` 做最低版本闸门。`clientVersion` 只改对外自报的版本
-（请求头与 lifecycle 的 `cliVersion`），不改变 1.53.1 的 wire 形状；上游再抬门槛时改这个值即可。
-若上游进一步下线 `/alpha` 路由，把 `apiPrefix` 设为 `v1`（需自行确认信封兼容）。
+上游自 1.96.0 起按 `x-command-code-version` 做最低版本闸门，协议已对齐 `command-code 1.96.2`
+（`/v1/generate` 等 `/v1` 路由；`/alpha` 只保留账号用量与 whoami 探活）。
 
 ### 运行时旋钮（仅环境变量）
 

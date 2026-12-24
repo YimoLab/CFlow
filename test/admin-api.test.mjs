@@ -300,7 +300,7 @@ test('admin:日志状态分组过滤(2xx/4xx/5xx)+ 分页 offset', async () => {
   let genCount = 0;
   const s = await setup({
     onRequest: (req, res) => {
-      if (req.url === '/alpha/generate') {
+      if (req.url === '/v1/generate') {
         const n = ++genCount;
         res.writeHead(n <= 2 ? 200 : 500, { 'Content-Type': 'text/event-stream' });
         res.end('{"type":"finish","finishReason":"stop","totalUsage":{"inputTokens":1,"outputTokens":1}}\n');

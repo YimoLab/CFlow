@@ -101,7 +101,7 @@ after(async () => {
 const chat = () => proxy.post('/v1/chat/completions',
   { model: 'm', messages: [{ role: 'user', content: 'hi' }] },
   { Authorization: `Bearer ${token}` });
-const genAuths = () => mock.seen.filter(s => s.url === '/alpha/generate').map(s => s.headers['authorization']);
+const genAuths = () => mock.seen.filter(s => s.url === '/v1/generate').map(s => s.headers['authorization']);
 const hitsA = () => genAuths().filter(a => a === `Bearer ${KEY_A}`).length;
 const rowA = async () => (await (await proxy.get('/admin/api/account-usage')).json()).rows.find(r => r.name === '账户A');
 const statusOf = (name) => {

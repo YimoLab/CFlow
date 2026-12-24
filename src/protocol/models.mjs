@@ -130,48 +130,55 @@ const MODELS = [
   { id: "subquadratic/subq-savant-1.4", name: "SubQ Savant 1.4", plan: "go" },
 ];
 
-let dynamicModels = null;
-let modelsLastFetch = 0;
+// 列表和版本始终作为同一个快照更新。刷新失败时保留旧快照和刷新时间。
+let modelCatalog = null;
 
 async function fetchModels(apiKey) {
-  const now = Date.now();
-  if (dynamicModels && (now - modelsLastFetch) < CFG.modelRefreshIntervalMs) {
-    return dynamicModels;
+  const cached = modelCatalog;
+  if (cached && Date.now() - cached.fetchedAt < CFG.modelRefreshIntervalMs) {
+    return cached.models;
   }
+  if (!apiKey || !CFG.useProviderModels) return MODELS;
+
+  // 目录接口使用匿名请求。仅当本地有对应的有效列表时才发送条件头。
+  const fetchCatalog = (version) => fetch(`${CFG.apiBase}/provider/v1/models?view=client`, {
+    headers: { accept: 'application/json', ...(version ? { 'if-none-match': `"${version}"` } : {}) },
+    signal: AbortSignal.timeout(10000),
+  });
 
   try {
-    if (!apiKey || !CFG.useProviderModels) throw new Error('Provider models disabled');
-
-    const response = await fetch(`${CFG.apiBase}/provider/v1/models`, {
-      headers: {
-        'Authorization': `Bearer ${apiKey}`,
-        'User-Agent': 'cli',
-        'x-cli-environment': 'production',
-        'x-cli-surface': 'cli',
-        'x-command-code-version': getClientVersion(),
-      },
-      signal: AbortSignal.timeout(10000),
-    });
-
-    if (response.ok) {
-      const data = await response.json();
-      if (Array.isArray(data.data)) {
-        dynamicModels = data.data.map(m => ({
-          id: m.id,
-          name: m.id,
-        }));
-        modelsLastFetch = now;
-        log('info', 'Fetched models from Provider API', { count: dynamicModels.length });
-        return dynamicModels;
+    let response = await fetchCatalog(cached?.version);
+    if (response.status === 304) {
+      if (cached) {
+        // 并发刷新可能已经写入另一版目录，不能让旧响应覆盖新快照。
+        if (modelCatalog === cached) cached.fetchedAt = Date.now();
+        return modelCatalog.models;
       }
+      response = await fetchCatalog();
     }
-    log('warn', 'Provider models fetch failed, using builtin list', { status: response.status });
-  } catch (e) {
-    log('warn', 'Provider models fetch error, using builtin list', { error: e.message });
-  }
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
 
-  // Fallback to builtin MODELS
-  return MODELS;
+    const data = await response.json();
+    const version = data?.catalogVersion;
+    // 版本用作带双引号的 ETag，不能含引号、空白或控制字符。
+    if (typeof version !== 'string' || !/^[\x21\x23-\x7e]+$/.test(version)) {
+      throw new Error('Invalid catalog version');
+    }
+    if (!Array.isArray(data.data) || !data.data.length ||
+        data.data.some(m => typeof m?.id !== 'string' || !m.id.trim())) {
+      throw new Error('Empty or invalid model list');
+    }
+    const models = data.data.map(m => ({ id: m.id, name: m.name || m.id }));
+    if (modelCatalog !== cached) return modelCatalog.models;
+    modelCatalog = { models, version, fetchedAt: Date.now() };
+    log('info', 'Fetched models from Provider API', { count: models.length, catalogVersion: version });
+    return models;
+  } catch (e) {
+    log('warn', 'Provider models fetch failed', {
+      error: e.message, fallback: modelCatalog ? 'cached' : 'hardcoded',
+    });
+    return modelCatalog?.models ?? MODELS;
+  }
 }
 
 /**
@@ -186,24 +193,28 @@ async function refreshModels() {
       const full = await getUpstreamKeyById(k.id);
       if (!full) continue;
       try {
-        const response = await fetch(`${CFG.apiBase}/provider/v1/models`, {
+        const response = await fetch(`${CFG.apiBase}/provider/v1/models?view=client`, {
           headers: {
             'Authorization': `Bearer ${full.api_key}`,
             'User-Agent': 'cli',
             'x-cli-environment': 'production',
             'x-cli-surface': 'cli',
             'x-command-code-version': getClientVersion(),
+            'accept': 'application/json',
           },
           signal: AbortSignal.timeout(10000),
         });
         lastStatus = response.status;
         if (response.ok) {
           const data = await response.json();
-          if (Array.isArray(data.data)) {
-            dynamicModels = data.data.map(m => ({ id: m.id, name: m.id }));
-            modelsLastFetch = Date.now();
-            log('info', 'Models refreshed from Provider API', { count: dynamicModels.length, keyId: k.id });
-            return { source: 'upstream', count: dynamicModels.length };
+          const version = data?.catalogVersion;
+          if (Array.isArray(data?.data) && data.data.length &&
+              data.data.every(m => typeof m?.id === 'string' && m.id.trim()) &&
+              typeof version === 'string' && /^[\x21\x23-\x7e]+$/.test(version)) {
+            const models = data.data.map(m => ({ id: m.id, name: m.name || m.id }));
+            modelCatalog = { models, version, fetchedAt: Date.now() };
+            log('info', 'Models refreshed from Provider API', { count: models.length, keyId: k.id, catalogVersion: version });
+            return { source: 'upstream', count: models.length };
           }
         }
       } catch (e) {

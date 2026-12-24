@@ -12,8 +12,7 @@ import { appDir } from './paths.mjs';
 const __dirname = dirname(fileURLToPath(import.meta.url));
 
 // 对外自报的 CLI 客户端版本（x-command-code-version / lifecycle cliVersion）。
-// 协议形状仍按 command-code@1.53.1 实现；上游自 1.96.0 起按版本号做最低版本闸门，
-// 所以这里单独暴露一个可覆写的「自报版本」，默认取当前要求线以上的版本。
+// 协议形状已按 command-code@1.96.2 对齐；上游按版本号做最低版本闸门。
 export const DEFAULT_CLIENT_VERSION = '1.96.2';
 
 // 数据目录:CCP_DATA_DIR 覆盖,默认 <运行基目录>/data(SQLite 库与配置都放这里)。
@@ -29,7 +28,6 @@ export function defaults() {
     port: 3050,
     host: '127.0.0.1',
     apiBase: 'https://api.commandcode.ai',
-    apiPrefix: 'alpha', // 上游路由前缀：1.53.1 用 alpha；1.95.0 起官方 CLI 改走 v1
     clientVersion: DEFAULT_CLIENT_VERSION, // 对外自报版本（绕过上游最低版本闸门，不改 wire 形状）
     projectSlug: 'cflow',
     apiKey: '',
@@ -72,7 +70,6 @@ function applyEnvOverrides(cfg) {
   if (process.env.PORT) cfg.port = parseInt(process.env.PORT);
   if (process.env.HOST) cfg.host = process.env.HOST;
   if (process.env.CC_API_BASE) cfg.apiBase = process.env.CC_API_BASE;
-  if (process.env.CC_API_PREFIX) cfg.apiPrefix = process.env.CC_API_PREFIX;
   if (process.env.CC_CLIENT_VERSION) cfg.clientVersion = process.env.CC_CLIENT_VERSION;
   if (process.env.PROJECT_SLUG) cfg.projectSlug = process.env.PROJECT_SLUG;
   if (process.env.LOG_FILE) cfg.logFile = process.env.LOG_FILE;
@@ -113,7 +110,7 @@ function saveConfig(patch) {
 // 配置键 → 环境变量名映射(与 applyEnvOverrides 的覆写关系一一对应,仅作报告用;
 // 容器部署固定 HOST/PORT 时,UI 需禁改这些键,否则「保存成功却被静默弹回」)。
 const ENV_KEYS = {
-  port: 'PORT', host: 'HOST', apiBase: 'CC_API_BASE', apiPrefix: 'CC_API_PREFIX',
+  port: 'PORT', host: 'HOST', apiBase: 'CC_API_BASE',
   clientVersion: 'CC_CLIENT_VERSION', projectSlug: 'PROJECT_SLUG',
   logFile: 'LOG_FILE', useProviderModels: 'CC_USE_PROVIDER_MODELS', zdr: 'CMD_ZDR',
   fingerprintSalt: 'CC_FINGERPRINT_SALT', deviceProjectDir: 'CC_DEVICE_PROJECT_DIR',
