@@ -1,6 +1,6 @@
 # commandcode-proxy 上游对齐调研（2026-12-24）
 
-- 落地状态：第一梯队 4 项（`a474cbc`、`40b338e`、`7e5c261`、`ce5dc48`）已移植并补回归测试；追加落地 `3cefa6b`（tool 名别名清理）与 `ce5a217`+`639fc6e`（上游闪断透明重试）；下文行号与描述基于移植前代码。
+- 落地状态：第一梯队 4 项（`a474cbc`、`40b338e`、`7e5c261`、`ce5dc48`）已移植并补回归测试；追加落地 `3cefa6b`（tool 名别名清理）、`ce5a217`+`639fc6e`（上游闪断透明重试）、以及 Responses 图片通道整组 `2eccdbf`→`aa4a3c1`+`7f6bf21`+`8c45a05`；下文行号与描述基于移植前代码。
 - 本地：CFlow v0.1.16，HEAD `fbccabb`（2026-12-23 16:29）
 - 参考：<https://github.com/MAXeaglet/commandcode-proxy>，HEAD `c0c50af`（2026-12-21 14:48，Merge pull request #53）
 - 本地自述基线：`9bdfafc`（2026-09-16 09:13）——本地 `README.md:14-15` 与 `NOTICE` 的“协议层派生基线”。
@@ -55,6 +55,8 @@ git -C $env:TEMP\commandcode-proxy-ref log --no-merges --reverse --format="%h %a
 - `8c45a05`：**并行 tool_call 的图要全部累计到所有 tool_result 之后**再发；否则紧跟每条的 user 图打断 `tool_result` 序列 → 上游 `Tool result is missing for tool call ...`。用 `pendingToolImages` + `flushToolImages()`。
 - `aa4a3c1`（#56，**#54 的回归，必须一起搬**）：#54 提前发 `response.created` 使 `translator.started` 恒 true，导致零输出防护失效（空响应被报 `response.completed`）。判据要改成 `hasOutput = outputIndex > 0 || doneItems > 0`；`translator.fail()` → `response.failed`（`status: failed`、`error.code: upstream_error`）并 `res.end()`；非流式仍 429。本地 `responses.mjs:600` 的 `translator.outputTokens === 0 && !translator.started` 正是这个旧判据。
 - 若连 #50 重试一起搬，还要带 `639fc6e`（#55）：`res.on('close')` 监听器要移到重试循环前、无条件挂一次，不然响应头前闪断等重试期间不释放。
+
+**落地备注（2026-12-24）**：整组已移植到 `src/routes/responses.mjs`，新增/搬运 `responses-tool-image.test.mjs`（含并行多 tool_call 图片顺序回归）、`responses-user-image.test.mjs`、`responses-zero-output.test.mjs`、`responses-stream-early.test.mjs`。与上游单文件版本的一个差异：本地 `forwardWithRotation` 在返回 200 响应前还会做最多 `PEEK_MAX_MS=3000` 的 `peekEarlyError`（额度流内错误识别依赖它），所以 `response.created` 实际最早约 3s 后发出，而不是参考真机的 0.04s；静默期心跳与零输出 `response.failed` 仍按预期生效。若以后要把 3s 也压掉，需要把 early-error 窥探与路由层早发事件解耦（本轮未改轮转语义）。
 
 ### 3. 上游闪断透明重试（`ce5a217`，`639fc6e`）
 

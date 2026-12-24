@@ -30,6 +30,115 @@ function responsesTextOf(content) {
   return content.map(p => (p && typeof p === 'object' ? (p.text || '') : '')).join('');
 }
 
+/** `input_image` 部件（含省略 type 只带 image_url 的写法）。 */
+function isResponsesImagePart(part) {
+  return !!part && typeof part === 'object' && (part.type === 'input_image' || part.image_url !== undefined);
+}
+
+/** Responses 的图 → Chat 的 `image_url` 部件（对象形的 image_url，CC 侧读 `.url`）。 */
+function responsesImagePartsOf(parts) {
+  if (!Array.isArray(parts)) return [];
+  return parts.filter(isResponsesImagePart).map(part => {
+    const raw = part.image_url !== undefined ? part.image_url : part.input_image;
+    const url = typeof raw === 'string' ? raw : (raw && raw.url) || '';
+    return url ? { type: 'image_url', image_url: { url } } : null;
+  }).filter(Boolean);
+}
+
+// data URL 图片：一段文本里超过这个长度的 data URL 就当成"图"，提出来单独发；小图留在文本里
+const INLINE_IMAGE_MIN = 256 * 1024;
+// 单张 data URL 上限：再大就不要了，只留一句占位说明（既撑爆上游窗口，也撑爆内存）
+const MAX_TOOL_IMAGE_URL = 12 * 1024 * 1024;
+const DATA_URL_RE = /data:image\/[a-z0-9.+-]+;base64,[A-Za-z0-9+/=]+/gi;
+
+// 从一段文本里捞出体积可观的 data URL 图片，原地替换成 [image] 占位。
+// 必要性：base64 一旦被上游按**文本**分词就极其昂贵 —— 真机实测单张 2.76MB 截图 ≈ 1.92M token。
+function extractInlineImages(text) {
+  const images = [];
+  const stripped = String(text).replace(DATA_URL_RE, (url) => {
+    if (url.length < INLINE_IMAGE_MIN) return url;          // 小图留文本，别把工具输出切碎
+    if (url.length > MAX_TOOL_IMAGE_URL) return '[image omitted: too large]';
+    images.push(url);
+    return '[image]';
+  });
+  return { text: stripped, images };
+}
+
+// Responses 的 function_call_output.output 可能是字符串，也可能是内容块数组；后者能带图。
+// Codex Desktop 的截图工具就是 [{type:'input_image', image_url:'data:image/png;base64,...'}]。
+// 返回 { text, images }，images 为 data URL 字符串数组。
+function splitToolOutput(output) {
+  if (output === undefined || output === null) return { text: '', images: [] };
+  const texts = [];
+  const images = [];
+  const pushText = (raw) => {
+    const r = extractInlineImages(raw);
+    if (r.text) texts.push(r.text);
+    images.push(...r.images);
+  };
+  if (typeof output === 'string') {
+    pushText(output);
+  } else if (Array.isArray(output)) {
+    for (const part of output) {
+      if (!part) continue;
+      if (part.type === 'input_image' || part.type === 'image_url') {
+        const url = typeof part.image_url === 'string' ? part.image_url : (part.image_url && part.image_url.url) || '';
+        if (url.startsWith('data:')) {
+          if (url.length <= MAX_TOOL_IMAGE_URL) images.push(url);
+          else texts.push('[image omitted: too large]');
+        } else if (url) {
+          texts.push(`[image: ${url}]`);      // 外链图上游不认，只能留个说明
+        }
+      } else if (typeof part.text === 'string') {
+        pushText(part.text);
+      } else {
+        pushText(JSON.stringify(part));       // 未知块保持原样，与旧行为一致
+      }
+    }
+  } else {
+    pushText(JSON.stringify(output));
+  }
+  return { text: texts.filter(Boolean).join('\n'), images };
+}
+// 单条请求内"工具截图"的总字节预算。工具截图会随每一轮请求全量重传，是内存与首字延迟的
+// 头号杀手：真机实测一个 Codex 会话里 11 张截图 ≈5.5MB base64，配合 README 记录的内存放大
+// ×5.1~7.4，把 1GB 的机器打到 global OOM（node anon-rss 532MB，内核把整机拖死）。
+// 策略：从**最新**往回保留，预算内照发，超预算的老图替换成占位说明 —— 让模型知道有图被丢，
+// 而不是以为历史里本来就没图。CC_MAX_TOOL_IMAGE_MB=0 关闭该行为。
+const MAX_TOOL_IMAGE_BYTES = (() => {
+  const mb = Number.parseFloat(process.env.CC_MAX_TOOL_IMAGE_MB ?? '6');
+  return Number.isFinite(mb) && mb > 0 ? Math.round(mb * 1024 * 1024) : 0;
+})();
+
+function trimToolImages(messages) {
+  if (!MAX_TOOL_IMAGE_BYTES) return;
+  const refs = [];
+  for (const m of messages) {
+    if (!Array.isArray(m.content)) continue;
+    for (const part of m.content) if (part && part._toolImage) refs.push({ m, part });
+  }
+  if (!refs.length) return;
+  const keep = new Set();
+  let used = 0;
+  for (let i = refs.length - 1; i >= 0; i--) {           // 从最新往回挑，至少保一张
+    const len = (refs[i].part.image_url && refs[i].part.image_url.url || '').length;
+    if (keep.size === 0 || used + len <= MAX_TOOL_IMAGE_BYTES) { keep.add(i); used += len; }
+  }
+  if (keep.size === refs.length) return;                 // 没超预算，原样不动
+  let droppedBytes = 0;
+  for (let i = 0; i < refs.length; i++) {
+    if (keep.has(i)) continue;
+    const idx = refs[i].m.content.indexOf(refs[i].part);
+    if (idx === -1) continue;
+    droppedBytes += (refs[i].part.image_url && refs[i].part.image_url.url || '').length;
+    refs[i].m.content[idx] = { type: 'text', text: '[older tool screenshot omitted: image budget exceeded]' };
+  }
+  log('warn', 'Tool images trimmed to budget', {
+    total: refs.length, kept: keep.size, dropped: refs.length - keep.size,
+    keptBytes: used, droppedBytes, budgetBytes: MAX_TOOL_IMAGE_BYTES,
+  });
+}
+
 function responsesReasoningOf(item) {
   if (!item) return '';
   if (Array.isArray(item.summary) && item.summary.length) return item.summary.map(p => (p && p.text) || '').join('');
@@ -52,6 +161,22 @@ function convertResponsesToChat(respReq) {
   // Responses 把 reasoning / message / function_call 拆成并列 item，
   // Chat 要求它们挂在同一条 assistant 消息上，故先累积再冲刷。
   let pending = null;
+  // 并行 tool_call 的图片必须集中放在所有 tool_result 之后：CC/Anthropic 要求
+  // tool_result 紧跟 tool_use，若图片 user 消息插在多个 tool_result 之间，会打断
+  // 配对 —— 上游报 "Tool result is missing for tool call ..."。
+  // 单个 tool_call 带图时图片本就在序列末尾，不受影响；并行多个都带图时才触发。
+  let pendingToolImages = [];
+  const flushToolImages = () => {
+    if (!pendingToolImages.length) return;
+    messages.push({
+      role: 'user',
+      content: [
+        { type: 'text', text: '[images returned by tool calls]' },
+        ...pendingToolImages,
+      ],
+    });
+    pendingToolImages = [];
+  };
   const ensurePending = () => (pending = pending || { role: 'assistant', content: null, tool_calls: [] });
   const flushPending = () => {
     if (!pending) return;
@@ -68,13 +193,16 @@ function convertResponsesToChat(respReq) {
   } else if (Array.isArray(input)) {
     for (const item of input) {
       if (!item || typeof item !== 'object') continue;
+      const _itemType = item.type ?? (item.role ? 'message' : undefined);
+      // 非 function_call_output 的 item 打断了 tool_result 序列，先把累积的图片 flush
+      if (_itemType !== 'function_call_output') flushToolImages();
       // OpenAI 规范里 input 数组的联合类型第一个成员是 EasyInputMessage，它的
       // required 只有 role 与 content —— type 是可选的（官方文档与 SDK 示例普遍写作
       // { role: 'user', content: 'hi' }）。item.type 为 undefined 但有 role 时按
       // message 处理，否则这类 item 会落进 default 被丢弃：全部省略时只剩
       // "input is required" 的误导性报错；混合形态时更糟 —— 校验能过，用户在
       // HTTP 200 下静默丢消息。这里只在 type 缺失时兜底，带 type 的 item 判定不变。
-      switch (item.type ?? (item.role ? 'message' : undefined)) {
+      switch (_itemType) {
         case 'reasoning': {
           const t = responsesReasoningOf(item);
           if (t) ensurePending().reasoning_content = t;
@@ -82,11 +210,21 @@ function convertResponsesToChat(respReq) {
         }
         case 'message': {
           const text = responsesTextOf(item.content);
+          const images = responsesImagePartsOf(item.content);
           if (item.role === 'assistant') {
+            // assistant 消息上的图没有落点：Chat 的 assistant 内容只有文本槽
             if (text) ensurePending().content = text;
           } else if (item.role === 'system' || item.role === 'developer') {
             flushPending();
             messages.push({ role: 'system', content: text });
+          } else if (images.length) {
+            // 用户槽的图必须原样保留：CC 只收 user 角色上的图，丢掉时上游照样回 200，
+            // 客户端侧看不见任何异常（只表现为模型"没看到图"）。
+            flushPending();
+            messages.push({
+              role: 'user',
+              content: [...(text ? [{ type: 'text', text }] : []), ...images],
+            });
           } else {
             flushPending();
             messages.push({ role: 'user', content: text });
@@ -103,11 +241,20 @@ function convertResponsesToChat(respReq) {
         }
         case 'function_call_output': {
           flushPending();
-          messages.push({
-            role: 'tool',
-            tool_call_id: item.call_id || '',
-            content: typeof item.output === 'string' ? item.output : JSON.stringify(item.output === undefined ? '' : item.output),
-          });
+          // output 可以是字符串，也可以是内容块数组（可带 input_image）；后者此前被
+          // JSON.stringify 成纯文本，base64 截图会被上游当文本分词 → 百万级 token 甚至报 context 超限。
+          const { text, images } = splitToolOutput(item.output);
+          messages.push({ role: 'tool', tool_call_id: item.call_id || '', content: text });
+          if (images.length) {
+            log('info', 'Deferred tool-output images (batched after tool results)', {
+              call_id: item.call_id, count: images.length, bytes: images.reduce((a, u) => a + u.length, 0),
+            });
+            // 不立即 push：并行 tool_call 的图片统一累积，由 flushToolImages() 放到所有
+            // tool_result 之后。content 走 image_url 形态，交给 buildCcRequest 的 user 图片分支转换。
+            pendingToolImages.push(
+              ...images.map(url => ({ type: 'image_url', image_url: { url }, _toolImage: true })),
+            );
+          }
           break;
         }
         default: {
@@ -118,6 +265,10 @@ function convertResponsesToChat(respReq) {
     }
   }
   flushPending();
+  flushToolImages();
+
+  // 统一裁剪工具截图（此时所有 item 都已转成 chat 形态，按顺序处理最直观）
+  trimToolImages(messages);
 
   let tools;
   if (Array.isArray(respReq.tools) && respReq.tools.length) {
@@ -318,7 +469,14 @@ function createResponsesSseTranslator(model, responseId, created) {
     inputTokens: 0,
     outputTokens: 0,
     cachedInputTokens: 0,
+    // 上游一返回 200 就发 response.created/in_progress：此前要等首个文本增量才发，
+    // 首字前 15~40s 一个字节都不出网，会被中间层（实测 EdgeOne 源站 ~15s）或客户端首字节超时掐掉。
+    start: startResponse,
     get started() { return createdSent; },
+    // 是否真的产出过 output item（开过 item 或收尾过 item 都算）。
+    // created/in_progress 在收到 200 时就先行发出后 started 恒为 true，
+    // 零输出防护不能再拿它当判据 —— 只能看「有没有实际内容」。
+    get hasOutput() { return outputIndex > 0 || doneItems.length > 0; },
     get stopReason() { return finishReason; },
     parseLine(line) {
       const trimmed = line.trim();
@@ -392,6 +550,13 @@ function createResponsesSseTranslator(model, responseId, created) {
 
         case 'error': {
           this.upstreamError = mapCcEventError(event);
+          log('warn', 'CC stream error', {
+            path: '/v1/responses',
+            message: event.error?.message || event.message || 'Unknown error',
+            upstreamStatus: this.upstreamError.reportedStatus,
+            code: this.upstreamError.code,
+            mappedTo: this.upstreamError.status,
+          });
           break;
         }
 
@@ -561,6 +726,19 @@ async function handleResponses(req, res) {
         await waitDrain(res);
       };
 
+      // 上游已 200：不必等第一个 token，先把 response.created/in_progress 发出去。
+      // 注意本地 forwardWithRotation 返回前还会做最多 3s 的 early-error 窥探，
+      // 所以最坏比参考单文件版晚 ~3s；相对首字前 15~40s 的静默仍是显著改善。
+      // 首字前 15~40s 的静默期正是中间层/客户端掐连接的窗口（真实排障：EdgeOne 源站 ~15s 断）。
+      await writeEvents(translator.start());
+
+      // SSE 心跳：等上游的静默期里每 5s 一个注释行，撑过中间层的空闲超时。
+      // 背压时先别硬塞（客户端读得慢，缓冲会一直涨），等下一拍再发。
+      const heartbeat = setInterval(() => {
+        if (aborted || !started || res.writableEnded || res.writableNeedDrain) return;
+        try { res.write(': keepalive\n\n'); } catch (e2) {}
+      }, 5000);
+
       try {
         while (true) {
           const result = await Promise.race([reader.read(), idle.arm()]);
@@ -599,10 +777,22 @@ async function handleResponses(req, res) {
             }
             const failed = translator.fail(translator.upstreamError.body.error.message);
             if (failed.length) await writeEvents(failed);
-          } else if (translator.outputTokens === 0 && !translator.started) {
+          } else if (translator.outputTokens === 0 && !translator.hasOutput) {
             try { if (!abortController.signal.aborted) abortController.abort(); } catch (e2) {}
-            sendResponsesError(res, 429, 'rate_limit_error',
-              'Empty response from upstream (zero output tokens)', 10);
+            if (!started) {
+              sendResponsesError(res, 429, 'rate_limit_error',
+                'Empty response from upstream (zero output tokens)', 10);
+              return;
+            }
+            // created 已随 200 先行发出，响应头按 200 提交后状态码改不回 429 ——
+            // 这里再调 sendResponsesError 会抛 ERR_HTTP_HEADERS_SENT（issue #56）。
+            // 按本文件既有失败口径走 response.failed：空响应绝不能经 finish() 包装成
+            // response.completed 谎报成功（与 #38/#39 修掉的静默截断同类）。
+            const failed = translator.fail('Empty response from upstream (zero output tokens)');
+            if (failed.length) await writeEvents(failed);
+            // 就地收尾：下面的 return 会跳过流式分支尾部的 res.end()，
+            // 漏掉这条客户端会挂在永不结束的 SSE 上。
+            if (!res.writableEnded) res.end();
             return;
           } else {
             if (!started) { res.writeHead(200, SSE_HEADERS); started = true; }
@@ -639,6 +829,7 @@ async function handleResponses(req, res) {
           }
         }
       } finally {
+        clearInterval(heartbeat);
         idle.dispose();
       }
 

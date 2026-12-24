@@ -35,8 +35,9 @@
 
 - **三协议全兼容**：OpenAI Chat Completions、OpenAI Responses、Anthropic Messages，SSE 流式与非流式皆可。
 - **完整的协议细节**：工具调用、多模态图片输入、`reasoning_effort`、缓存命中计量、thinking 签名伪装。
+- **Responses 多模态与保活**：工具截图按 CC 的 image 块发出（不把 base64 当文本分词），用户图片和并行工具调用图片都保留；工具截图按 `CC_MAX_TOOL_IMAGE_MB` 预算裁剪。流式请求提前发 `response.created`/`in_progress` 并每 5s 发 SSE 心跳，零输出报 `response.failed` 而不是谎报成功。
 - **确定性设备指纹**：每个 key 对应一台固定设备，对齐官方 CLI 1.53.1 的流量形态；「设备指纹」页可可视化查验。
-- **不会白等**：零输出 / 连续超时响应自动转 429，让下游 SDK 自动重试；上游闪断（尚未向客户端写字节前）自动重试；客户端断连时真实中止上游。
+- **不会白等**：零输出 / 连续超时响应自动转 429，让下游 SDK 自动重试（流式 `/v1/responses` 若已提前发出 `response.created`，则按协议报 `response.failed`）；上游闪断（尚未向客户端写字节前）自动重试；客户端断连时真实中止上游。
 - **客户端密钥体系**：`sk-ccp-*` 密钥（哈希存储、显式绑定上游 key、可吊销），也支持 `user_*` 直通。
 - **Web 管理台**：实时请求日志（SSE）、用量聚合、密钥管理、协议漂移告警、账号用量矩阵与模型价目。
 - **额度自动轮转**：402 信用耗尽、429 窗口到顶、甚至 200 的 SSE 内错误都能识别并换号重试。
@@ -338,6 +339,7 @@ Windows 设备身份**——CPU / 内存 / 时区 / MAC / MachineGuid / 主机�
 |---|---|---|
 | `CCP_DATA_DIR` | 脚本同级 `data/` | 数据目录（SQLite 库、配置） |
 | `CC_MAX_BODY_MB` | `100` | 请求体上限（MB） |
+| `CC_MAX_TOOL_IMAGE_MB` | `6` | Responses 工具截图每请求预算（MB）：从最新往前保留，超预算的老图换占位说明，至少保留一张；`0` 关闭裁剪（只作用于工具截图，不影响用户图片） |
 | `CC_MAX_INFLIGHT` | `0`（不限） | 在途请求数上限，超限 503 + Retry-After |
 | `CC_STREAM_IDLE_MS` | `30000` | 流式读空闲超时 |
 | `CC_NONSTREAM_IDLE_MS` | `90000` | 非流式读空闲超时 |
