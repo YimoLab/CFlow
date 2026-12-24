@@ -144,7 +144,7 @@ function eventFinishReason(event, ctx) {
 //   tool_use | tool-calls | tool_calls                    → tool_calls
 //   length | max_tokens | max_output_tokens
 //          | model_context_window_exceeded                → length
-//   /^(network|connection|upstream)[-_\s]?error$/i        → upstream_error
+//   error | /^(network|connection|upstream)[-_\s]?error$/i → upstream_error
 //   pause_turn                                            → pause_turn（原样保留）
 // 关键点：'length' 家族**不止 'length' 一个值**。max_output_tokens 与
 // model_context_window_exceeded 都是「输出被截断」，折成 stop/end_turn 等于
@@ -158,7 +158,7 @@ function mapFinishReason(reason) {
   if (r === 'tool-calls' || r === 'tool_calls' || r === 'tool_use') return 'tool_calls';
   if (r === 'length' || r === 'max_tokens'
       || r === 'max_output_tokens' || r === 'model_context_window_exceeded') return 'length';
-  if (/^(?:network|connection|upstream)[-_\s]?error$/.test(r)) return 'upstream_error';
+  if (r === 'error' || /^(?:network|connection|upstream)[-_\s]?error$/.test(r)) return 'upstream_error';
   return r;
 }
 
@@ -310,7 +310,7 @@ function mapCcEventError(event) {
 async function forwardToCC(body, apiKey, incomingHeaders = {}, signal, promptCacheKey) {
   const url = apiUrl('/generate');
   const traceparent = generateTraceparent();
-  const sessionId = getSessionId(incomingHeaders, apiKey, promptCacheKey);
+  const sessionId = getSessionId(incomingHeaders, apiKey, promptCacheKey, body);
   // CLI 的 toWireThreadId：只有合法 UUID 才放进信封，否则整个键省略。
   // 同时按 CLI 的键顺序重排：config, memory, taste, skills, permissionMode, threadId, mode, params
   if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(sessionId))) {
@@ -354,15 +354,20 @@ async function forwardToCC(body, apiKey, incomingHeaders = {}, signal, promptCac
 // pause_turn 没有对应值：折成 'stop' 是谎报完成（正是要修的问题），
 // 折成 'length' 至少如实表达了「输出不完整」，下游的截断处理会做对的事。
 // (拆分说明:原在 Anthropic 转换段,但 chat/responses 路由也调用,移入本模块避免循环依赖。)
+const OPENAI_FINISH_REASONS = new Set(['stop', 'length', 'tool_calls', 'content_filter', 'function_call']);
 function toOpenAIFinishReason(finishReason) {
-  return finishReason === 'pause_turn' ? 'length' : finishReason;
+  if (finishReason === 'pause_turn') return 'length';
+  if (finishReason === 'upstream_error') return finishReason;
+  if (OPENAI_FINISH_REASONS.has(finishReason)) return finishReason;
+  log('warn', 'Unrecognized upstream finish reason', { reason: String(finishReason), mappedTo: 'stop' });
+  return 'stop';
 }
 
 export {
   CC_PROTOCOL_VERSION, getClientVersion, apiUrl, CC_VERSION_REFRESH_MS, checkProtocolDrift,
   timeoutStats, TIMEOUT_REDUCE_CONTEXT_THRESHOLD,
   generateTraceparent,
-  normalizeUsage, anthropicInputTokens, eventFinishReason, mapFinishReason, toOpenAIFinishReason,
+  normalizeUsage, anthropicInputTokens, eventFinishReason, mapFinishReason, toOpenAIFinishReason, OPENAI_FINISH_REASONS,
   incompleteUpstreamDetail, incompleteUpstreamError,
   CC_STATUS_MAP, mapCcError, mapCcEventError, upstreamErrorType,
   forwardToCC,

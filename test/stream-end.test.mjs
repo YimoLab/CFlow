@@ -337,3 +337,98 @@ test('#5 回归：真机形态的 tool-calls finish（raw 拼写优先）仍报 
     assert.equal(a.json.stop_reason, 'tool_use');
   } finally { await s.close(); }
 });
+
+// ── ⑦ a474cbc：provider 空响应 finishReason='error' 不能落进 OpenAI finish_reason ──
+// Command Code 在 provider 返回空响应时会发 finish + finishReason:"error"。
+// 该值不在 OpenAI 枚举里：原样透出会让严格客户端整条流反序列化失败，
+// 并且把可重试的 502 变成非重试错误。
+
+test('a474 chat 流式：finishReason=error + error 事件 → 无非法 finish_reason，上游错误可重试透出', async () => {
+  const s = await setup({ ndjson: [
+    '{"type":"text-start"}',
+    '{"type":"text-delta","text":"partial"}',
+    '{"type":"finish-step","finishReason":"error","usage":{"inputTokens":9,"outputTokens":0}}',
+    '{"type":"finish","finishReason":"error","totalUsage":{"inputTokens":9,"outputTokens":0}}',
+    '{"type":"error","error":{"message":"Provider returned an empty response"}}',
+  ] });
+  try {
+    const r = await s.proxy.post('/v1/chat/completions', { ...CHAT, stream: true }, AUTH);
+    const text = await r.text();
+    assert.equal(r.status, 200);
+    assert.ok(!text.includes('"finish_reason":"error"'), '非法 finish_reason 不能进入 SSE');
+    assert.ok(!text.includes('"finish_reason":"upstream_error"'), '内部规范化值也不能落进 OpenAI finish_reason');
+    assert.ok(!text.includes('[DONE]'), '错误流不能以 [DONE] 谎报正常结束');
+    assert.ok(text.includes('Provider returned an empty response'), '上游错误消息要透出，便于定位');
+  } finally { await s.close(); }
+});
+
+test('a474 chat 流式：只有 finish(error) 没有 error 事件 → 仍按可重试 502 上报', async () => {
+  const s = await setup({ ndjson: withFinish('error') });
+  try {
+    const r = await s.proxy.post('/v1/chat/completions', { ...CHAT, stream: true }, AUTH);
+    const text = await r.text();
+    assert.ok(!text.includes('"finish_reason":"error"'), '非法 finish_reason 不能进入 SSE');
+    assert.ok(text.includes('upstream_error'), '要给出可重试的上游错误');
+    assert.ok(!text.includes('[DONE]'), '错误流不能以 [DONE] 谎报正常结束');
+  } finally { await s.close(); }
+});
+
+test('a474 chat 非流式：finishReason=error → 502 可重试', async () => {
+  const s = await setup({ ndjson: withFinish('error') });
+  try {
+    const { status, json } = await openaiNonStream(s);
+    assert.equal(status, 502);
+    assert.equal(json.error.type, 'upstream_error');
+    assert.equal(json.retry_after, 10);
+  } finally { await s.close(); }
+});
+
+test('a474 messages 非流式：finishReason=error → 502，不谎报 end_turn', async () => {
+  const s = await setup({ ndjson: withFinish('error') });
+  try {
+    const { status, json } = await anthropicNonStream(s);
+    assert.equal(status, 502);
+    assert.equal(json.error.type, 'upstream_error');
+  } finally { await s.close(); }
+});
+
+// ── ⑧ a474cbc：不认识的结束原因（带 raw 的 other）→ 正常收尾 stop，不报截断 ──
+const FINISH_OTHER_WITH_RAW = withFinishEvent(
+  '{"type":"finish","finishReason":"other","rawFinishReason":"other","totalUsage":{"inputTokens":9,"outputTokens":3}}');
+
+test('a474 chat 流式：finishReason=other（带 raw）→ finish_reason=stop，不报截断、不丢 [DONE]', async () => {
+  const s = await setup({ ndjson: FINISH_OTHER_WITH_RAW });
+  try {
+    const r = await s.proxy.post('/v1/chat/completions', { ...CHAT, stream: true }, AUTH);
+    const text = await r.text();
+    assert.equal(r.status, 200);
+    assert.ok(text.includes('"finish_reason":"stop"'), 'other 对外必须表现为正常结束');
+    assert.ok(!text.includes('"finish_reason":"other"'), '非法枚举不能进 SSE');
+    assert.ok(!text.includes('response was truncated'), '上游发过 finish，不能说被截断');
+    assert.ok(!text.includes('upstream_error'), '不能给可重试错误');
+    assert.ok(text.includes('[DONE]'), '正常结束要发 [DONE]');
+    for (let i = 0; i < 20 && !s.proxy.logs().includes('Unrecognized upstream finish reason'); i++) {
+      await new Promise(r2 => setTimeout(r2, 25));
+    }
+    assert.ok(s.proxy.logs().includes('Unrecognized upstream finish reason'), '折成 stop 后原始 reason 仍要留痕');
+  } finally { await s.close(); }
+});
+
+test('a474 chat 非流式：finishReason=other（带 raw）→ 200 + finish_reason=stop', async () => {
+  const s = await setup({ ndjson: FINISH_OTHER_WITH_RAW });
+  try {
+    const { status, json } = await openaiNonStream(s);
+    assert.equal(status, 200);
+    assert.equal(json.choices[0].finish_reason, 'stop');
+  } finally { await s.close(); }
+});
+
+test('a474 负控：network-error 流式仍 502 可重试（折 stop 不能把故障族一起折掉）', async () => {
+  const s = await setup({ ndjson: withFinish('network-error') });
+  try {
+    const r = await s.proxy.post('/v1/chat/completions', { ...CHAT, stream: true }, AUTH);
+    const text = await r.text();
+    assert.ok(text.includes('upstream_error'), '连接失败族仍要透出可重试错误');
+    assert.ok(!text.includes('[DONE]'), '错误流不能以 [DONE] 谎报正常结束');
+  } finally { await s.close(); }
+});

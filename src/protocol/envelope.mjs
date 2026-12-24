@@ -197,9 +197,12 @@ function buildCcRequest(openaiReq) {
       input_schema: t.function?.parameters || t.input_schema || { type: 'object', properties: {} },
     }));
   if (tool_choice !== undefined) {
-    // OpenAI 格式 → CC (Anthropic 风格) 格式
-    if (typeof tool_choice === 'string') {
-      const map = { 'auto': 'auto', 'none': 'none', 'required': 'any' };
+    if (tool_choice === 'none' || (typeof tool_choice === 'object' && tool_choice?.type === 'none')) {
+      // none 表示本轮禁用工具：CC 上游 tool_choice 枚举只有 auto / any / tool，
+      // 传 none 会被 CC 以 400 拒绝。语义上清空 tools 且不下发 tool_choice。
+      body.params.tools = [];
+    } else if (typeof tool_choice === 'string') {
+      const map = { 'auto': 'auto', 'required': 'any' };
       body.params.tool_choice = { type: map[tool_choice] || 'auto' };
     } else if (tool_choice.type === 'function') {
       // OpenAI object → Anthropic object

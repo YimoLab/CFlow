@@ -1,46 +1,38 @@
 // 派生自 MAXeaglet/commandcode-proxy(MIT,基线 9bdfafc)的单文件 proxy.mjs —— 纯移动拆分,实现与原注释逐字保留。
-import { randomUUID } from 'crypto';
-import { log } from '../log.mjs';
-import { keyStateStore } from './keystate.mjs';
-// ── 会话管理 ───────────────────────────────────────
-// 每个 API Key 独立一个 session，12h 过期 + 1h 随机抖动
-// 同一 Key 在同一周期内复用，到期自动换新
-const SESSION_DURATION_MS = 12 * 60 * 60 * 1000;    // 12h
-const SESSION_JITTER_MS  = 60 * 60 * 1000;           // 1h 抖动范围
+import { createHash, randomUUID } from 'crypto';
 
-const sessionStore = new Map(); // apiKey → { sessionId, expiresAt }
-
-function ensureSession(apiKey) {
-  const now = Date.now();
-  const entry = sessionStore.get(apiKey);
-
-  if (entry && now < entry.expiresAt) {
-    return entry.sessionId;
-  }
-
-  // 过期或第一次：生成新 session
-  const jitter = Math.floor(Math.random() * SESSION_JITTER_MS);
-  const sessionId = randomUUID();
-  sessionStore.set(apiKey, { sessionId, expiresAt: now + SESSION_DURATION_MS + jitter });
-      log('info', 'Session created', { sessionId: sessionId.slice(0, 8), storeSize: sessionStore.size });
-  return sessionId;
-}
-
-// 定期清理过期 session 和 key 状态，防止 Map 无限增长
-setInterval(() => {
-  const now = Date.now();
-  let cleaned = 0;
-  for (const [key, entry] of sessionStore) {
-    if (now >= entry.expiresAt) {
-      sessionStore.delete(key);
-      keyStateStore.delete(key); // 同时清理该 key 的指纹状态
-      cleaned++;
+/**
+ * 按请求内容派生 UUID：apiKey + model + system + 首个非 user 消息之前的连续 user 文本。
+ * @param {string} apiKey 上游账号 key
+ * @param {object} ccBody buildCcRequest 的返回值
+ * @returns {string} UUID 字符串
+ */
+function deriveSessionId(apiKey, ccBody) {
+  const params = (ccBody && ccBody.params) || {};
+  // 逐块喂入，'\0' 分隔
+  const h = createHash('sha1');
+  h.update(apiKey || '').update('\0');
+  h.update(params.model || '').update('\0');
+  if (Array.isArray(params.system)) {
+    for (const b of params.system || []) {
+      if (b && typeof b.text === 'string') h.update(b.text).update('\0');
     }
   }
-  if (cleaned > 0) log('info', 'Session cleanup', { cleaned, remaining: sessionStore.size });
-}, 60 * 60 * 1000); // 每小时
+  for (const msg of params.messages || []) {
+    if (msg.role !== 'user') break; // assistant / tool 起始后的输入不参与派生
+    if (!Array.isArray(msg.content)) continue;
+    for (const p of msg.content) {
+      if (p.type === 'text' && typeof p.text === 'string') h.update(p.text).update('\0');
+    }
+  }
+  const bytes = h.digest().subarray(0, 16);
+  bytes[6] = (bytes[6] & 0x0f) | 0x40;
+  bytes[8] = (bytes[8] & 0x3f) | 0x80;
+  const hex = bytes.toString('hex');
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+}
 
-function getSessionId(incomingHeaders, apiKey, promptCacheKey) {
+function getSessionId(incomingHeaders, apiKey, promptCacheKey, ccBody) {
   // 优先从客户端传来的 session 类 header 获取
   const candidates = [
     incomingHeaders['x-session-id'],
@@ -51,11 +43,11 @@ function getSessionId(incomingHeaders, apiKey, promptCacheKey) {
   for (const id of candidates) {
     if (id && typeof id === 'string' && id.length >= 8) return id;
   }
-  // 按 API Key 分 session
-  return ensureSession(apiKey);
+  // 客户端未提供会话标识时按请求内容派生
+  return deriveSessionId(apiKey, ccBody);
 }
 
 // 每个请求独立 thread ID
 function newThreadId() { return randomUUID(); }
 
-export { ensureSession, getSessionId, newThreadId };
+export { deriveSessionId, getSessionId, newThreadId };

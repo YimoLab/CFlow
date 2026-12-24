@@ -12,7 +12,7 @@ import { forwardWithRotation } from '../protocol/rotation.mjs';
 import { STREAM_IDLE_TIMEOUT_MS, NONSTREAM_IDLE_TIMEOUT_MS, CLIENT_DRAIN_TIMEOUT_MS } from '../limits.mjs';
 import { log, summarizeUpstreamError } from '../log.mjs';
 import {
-  normalizeUsage, eventFinishReason, mapFinishReason, toOpenAIFinishReason, incompleteUpstreamDetail, incompleteUpstreamError,
+  normalizeUsage, eventFinishReason, mapFinishReason, toOpenAIFinishReason, OPENAI_FINISH_REASONS, incompleteUpstreamDetail, incompleteUpstreamError,
   mapCcError, mapCcEventError, upstreamErrorType, forwardToCC, TIMEOUT_REDUCE_CONTEXT_THRESHOLD, timeoutStats,
 } from '../protocol/upstream.mjs';
 import { nowUnix } from '../util.mjs';
@@ -25,6 +25,7 @@ function createSseTranslator(model, completionId, created) {
   let chunkIndex = 0;
   let sentRole = false;
   let finishReason = null;
+  let unsupportedFinishReason = null;
   let usage = null;
   let toolCallIndex = 0;
 
@@ -127,7 +128,12 @@ function createSseTranslator(model, completionId, created) {
           // 上游宣告 finish 却没给原因时不发终态 chunk —— 补 stop 就是谎报完成
           // （issue #5），交给流末尾的 incomplete 判定发可重试的 502。
           if (finishReason) {
-            out.push(makeChunk(completionId, created, model, {}, toOpenAIFinishReason(finishReason), openaiUsage));
+            const fr = toOpenAIFinishReason(finishReason);
+            if (OPENAI_FINISH_REASONS.has(fr)) {
+              out.push(makeChunk(completionId, created, model, {}, fr, openaiUsage));
+            } else {
+              unsupportedFinishReason = fr;
+            }
           }
           break;
         }
@@ -163,7 +169,12 @@ function createSseTranslator(model, completionId, created) {
 
     /** 这次上游流若没有正常走完 finish，返回可读原因；正常则为 null。 */
     incompleteDetail() {
-      return incompleteUpstreamDetail(sawFinish, finishReason);
+      const standard = incompleteUpstreamDetail(sawFinish, finishReason);
+      if (standard) return standard;
+      if (!unsupportedFinishReason) return null;
+      return unsupportedFinishReason === 'upstream_error'
+        ? 'provider reported an upstream connection failure'
+        : `provider reported an unsupported finish reason (${unsupportedFinishReason})`;
     },
 
     /** 获取 SSE 结束标记 */

@@ -155,10 +155,16 @@ test('tool 输出为块数组时只取文本块并以 \\n 拼接(toWireToolOutpu
   assert.equal(body.params.messages[0].content[0].output.value, 'line1\nline2');
 });
 
-test('tool_choice 映射:auto/none/required→auto/none/any;function 对象→{type:tool,name}', () => {
+test('tool_choice 映射:auto/required→auto/any;none 清空 tools 且不下发;function 对象→{type:tool,name}', () => {
   const base = { model: 'm', messages: [{ role: 'user', content: 'hi' }] };
   assert.deepEqual(buildCcRequest({ ...base, tool_choice: 'required' }).params.tool_choice, { type: 'any' });
-  assert.deepEqual(buildCcRequest({ ...base, tool_choice: 'none' }).params.tool_choice, { type: 'none' });
+  const tools = [{ type: 'function', function: { name: 'noop', parameters: { type: 'object', properties: {} } } }];
+  const none = buildCcRequest({ ...base, tools, tool_choice: 'none' });
+  assert.deepEqual(none.params.tools, [], 'none 语义为本轮禁用工具,下发空 tools 列表');
+  assert.equal('tool_choice' in none.params, false, 'CC 上游 tool_choice 枚举只有 auto/any/tool,不能下发 none');
+  const noneAnth = buildCcRequest({ ...base, tools, tool_choice: { type: 'none' } });
+  assert.deepEqual(noneAnth.params.tools, []);
+  assert.equal('tool_choice' in noneAnth.params, false);
   assert.deepEqual(buildCcRequest({ ...base, tool_choice: { type: 'function', function: { name: 'f' } } }).params.tool_choice,
     { type: 'tool', name: 'f' });
 });
@@ -264,7 +270,7 @@ test('wire:正常 finish 但 outputTokens=0 → 429(零输出转可重试,防异
   } finally { await s.close(); }
 });
 
-test('wire:未知 finishReason 原样透出(chat 非流式,下游自行处理)', async () => {
+test('wire:未知 finishReason 归一为 stop(chat 非流式,对齐 CLI)', async () => {
   const s = await setup({ ndjson: [
     '{"type":"text-start"}',
     '{"type":"text-delta","text":"hi"}',
@@ -276,7 +282,8 @@ test('wire:未知 finishReason 原样透出(chat 非流式,下游自行处理)',
       { model: 'm', messages: [{ role: 'user', content: 'hi' }] }, AUTH);
     assert.equal(r.status, 200);
     const json = await r.json();
-    assert.equal(json.choices[0].finish_reason, 'weird_custom');
+    assert.equal(json.choices[0].finish_reason, 'stop');
+    assert.match(s.proxy.logs(), /Unrecognized upstream finish reason/);
   } finally { await s.close(); }
 });
 
@@ -350,5 +357,38 @@ test('wire:上游漏发 totalUsage 但有内容 → 200(零输出判定按内容
     assert.match(body, /hello/);
     assert.match(body, /data: \[DONE\]/);
     assert.doesNotMatch(body, /zero output tokens/);
+  } finally { await s.close(); }
+});
+
+test('#47 tool_choice: none（OpenAI 格式）清空 tools 且不下发 tool_choice（防 CC 上游 400）', async () => {
+  const s = await setup();
+  try {
+    const r = await s.proxy.post('/v1/chat/completions', {
+      model: 'm', stream: true, messages: [{ role: 'user', content: 'hi' }],
+      tools: [{ type: 'function', function: { name: 'noop', parameters: { type: 'object', properties: {} } } }],
+      tool_choice: 'none',
+    }, AUTH);
+    assert.equal(r.status, 200);
+    await r.text();
+    const params = s.mock.lastGenerate().body.params;
+    assert.deepEqual(params.tools, [], 'none 语义为本轮禁用工具，下发空 tools 列表');
+    assert.equal(params.tool_choice, undefined, 'CC 只有 auto/any/tool 枚举，不能下发 type=none');
+  } finally { await s.close(); }
+});
+
+test('#47 tool_choice: { type: "none" }（Anthropic 格式）同样清空 tools 且不下发 tool_choice', async () => {
+  const s = await setup();
+  try {
+    const r = await s.proxy.post('/v1/messages', {
+      model: 'm', max_tokens: 100, stream: true,
+      messages: [{ role: 'user', content: 'hi' }],
+      tools: [{ name: 'noop', description: 'noop', input_schema: { type: 'object', properties: {} } }],
+      tool_choice: { type: 'none' },
+    }, { 'x-api-key': 'user_test' });
+    assert.equal(r.status, 200);
+    await r.text();
+    const params = s.mock.lastGenerate().body.params;
+    assert.deepEqual(params.tools, []);
+    assert.equal(params.tool_choice, undefined);
   } finally { await s.close(); }
 });
