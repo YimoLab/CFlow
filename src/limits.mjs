@@ -23,6 +23,22 @@ const NONSTREAM_IDLE_TIMEOUT_MS = (() => {
   return Number.isFinite(ms) && ms > 0 ? ms : 90000;   // 默认 90s — 非流式超时更宽容
 })();
 
+// ── 上游闪断透明重试（未吐字前 bounded retry）─────────
+// CC 上游在高峰期会中途掐断流，undici 抛 `TypeError: terminated`
+// （cause 多为 SocketError: other side closed）。若此刻尚未向下游写出任何字节，
+// 这个请求对下游而言从未开始过 —— 代理内部重试即可消化抖动，下游（CPA / 客户端）
+// 不必看到 502 再自行退避。
+// 只在「未吐字」时重试：一旦写过头或输出过事件，语义就已提交，重试会造成重复文本。
+// 默认 2 = 最多重试 2 次（共 3 次尝试）；CC_UPSTREAM_RETRY_MAX=0 可整体关闭。
+const UPSTREAM_RETRY_MAX = (() => {
+  const n = Number.parseInt(process.env.CC_UPSTREAM_RETRY_MAX ?? '', 10);
+  return Number.isFinite(n) && n >= 0 ? n : 2;
+})();
+const UPSTREAM_RETRY_BASE_MS = (() => {
+  const ms = Number.parseInt(process.env.CC_UPSTREAM_RETRY_BASE_MS ?? '', 10);
+  return Number.isFinite(ms) && ms > 0 ? ms : 400;   // 退避 = base × 尝试序号
+})();
+
 // 客户端「僵死」保护：既不读也不断开时，该请求会连带上游连接一直挂着（背压修复后的残留）。
 // 实测残留在途成本约 5MB/连接 —— 有界、不泄漏、断开即回收，但连接数本身无上限。
 // 默认 0 = 禁用，保持既有行为不变：僵死客户端与「卡在工具执行的合法客户端」在协议层无法
@@ -45,4 +61,4 @@ const CLIENT_DRAIN_TIMEOUT_MS = (() => {
   return Number.isFinite(ms) && ms > 0 ? ms : 0;
 })();
 
-export { MAX_BODY_SIZE, STREAM_IDLE_TIMEOUT_MS, NONSTREAM_IDLE_TIMEOUT_MS, MAX_INFLIGHT, CLIENT_DRAIN_TIMEOUT_MS };
+export { MAX_BODY_SIZE, STREAM_IDLE_TIMEOUT_MS, NONSTREAM_IDLE_TIMEOUT_MS, MAX_INFLIGHT, CLIENT_DRAIN_TIMEOUT_MS, UPSTREAM_RETRY_MAX, UPSTREAM_RETRY_BASE_MS };

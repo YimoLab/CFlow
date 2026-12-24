@@ -499,7 +499,7 @@ async function* createAnthropicSseTranslator(response, model, messageId, ctx) {
   } finally {
     // 确保流中断时通知上游
     idle.dispose();
-    try { reader.cancel(); } catch {}
+    try { reader.cancel().catch(() => {}); } catch {}
   }
 }
 
@@ -868,7 +868,7 @@ async function handleMessages(req, res) {
         lastCcEvent: lastCcEvent || '(none)',
         partialLen: fullText ? fullText.length : 0,
       });
-      try { reader?.cancel(); } catch {}
+      try { reader?.cancel().catch(() => {}); } catch {}
       try { abortController.abort(); } catch {} // 打断 CC 上游
       timeoutStats.consecutive++;
       const timeoutMsg = timeoutStats.consecutive >= TIMEOUT_REDUCE_CONTEXT_THRESHOLD

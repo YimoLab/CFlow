@@ -197,6 +197,16 @@ function incompleteUpstreamError(detail) {
     retry_after: 10,
   };
 }
+
+// 区分「传输层闪断」（可安全重试）与「语义错误」（不可重试）。
+// STREAM_IDLE_TIMEOUT 是刻意发给下游的「请减少上下文」信号，绝不重试。
+function isRetryableUpstreamError(e) {
+  if (!e) return false;
+  const blob = [e.message, e.code, e.cause?.message, e.cause?.code].filter(Boolean).join(' | ');
+  if (/STREAM_IDLE_TIMEOUT/.test(blob)) return false;
+  return /terminated|ECONNRESET|ECONNREFUSED|EPIPE|ETIMEDOUT|UND_ERR_SOCKET|socket hang up|other side closed|fetch failed/i.test(blob);
+}
+
 // ── 错误映射 ───────────────────────────────────────
 const CC_STATUS_MAP = {
   400: { status: 400, type: 'invalid_request_error' },
@@ -368,7 +378,7 @@ export {
   timeoutStats, TIMEOUT_REDUCE_CONTEXT_THRESHOLD,
   generateTraceparent,
   normalizeUsage, anthropicInputTokens, eventFinishReason, mapFinishReason, toOpenAIFinishReason, OPENAI_FINISH_REASONS,
-  incompleteUpstreamDetail, incompleteUpstreamError,
+  incompleteUpstreamDetail, incompleteUpstreamError, isRetryableUpstreamError,
   CC_STATUS_MAP, mapCcError, mapCcEventError, upstreamErrorType,
   forwardToCC,
 };

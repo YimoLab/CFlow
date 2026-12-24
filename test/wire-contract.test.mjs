@@ -100,13 +100,13 @@ test('tools 形态:name/description/input_schema,没有 type 字段', () => {
   assert.equal('type' in body.params.tools[0], false);
 });
 
-test('工具名按 CLI 别名表重写:bash_output→shell_output、tool_search→search_tools', () => {
+test('工具名原样透传：不做任何重命名（不能改写客户端声明的工具名）', () => {
   const body = buildCcRequest({ model: 'm', messages: [{ role: 'user', content: 'hi' }], tools: [
     { type: 'function', function: { name: 'bash_output', parameters: {} } },
     { type: 'function', function: { name: 'tool_search', parameters: {} } },
   ] });
-  assert.equal(body.params.tools[0].name, 'shell_output');
-  assert.equal(body.params.tools[1].name, 'search_tools');
+  assert.equal(body.params.tools[0].name, 'bash_output');
+  assert.equal(body.params.tools[1].name, 'tool_search');
 });
 
 test('image_url(data URI)→ CC image 块,带 mimeType;非 data URI 不带 mimeType', () => {

@@ -9,14 +9,19 @@ import { createIdleWatchdog } from '../http/idle.mjs';
 import { sendJSON } from '../http/respond.mjs';
 import { ensureInitialized } from '../protocol/init.mjs';
 import { forwardWithRotation } from '../protocol/rotation.mjs';
-import { STREAM_IDLE_TIMEOUT_MS, NONSTREAM_IDLE_TIMEOUT_MS, CLIENT_DRAIN_TIMEOUT_MS } from '../limits.mjs';
+import { STREAM_IDLE_TIMEOUT_MS, NONSTREAM_IDLE_TIMEOUT_MS, CLIENT_DRAIN_TIMEOUT_MS, UPSTREAM_RETRY_MAX, UPSTREAM_RETRY_BASE_MS } from '../limits.mjs';
 import { log, summarizeUpstreamError } from '../log.mjs';
 import {
   normalizeUsage, eventFinishReason, mapFinishReason, toOpenAIFinishReason, OPENAI_FINISH_REASONS, incompleteUpstreamDetail, incompleteUpstreamError,
-  mapCcError, mapCcEventError, upstreamErrorType, forwardToCC, TIMEOUT_REDUCE_CONTEXT_THRESHOLD, timeoutStats,
+  mapCcError, mapCcEventError, upstreamErrorType, forwardToCC, TIMEOUT_REDUCE_CONTEXT_THRESHOLD, timeoutStats, isRetryableUpstreamError,
 } from '../protocol/upstream.mjs';
 import { nowUnix } from '../util.mjs';
 import { instrumentRequest } from '../telemetry.mjs';
+
+// 仅用于日志：rewinds = 实际重试次数，recovered = 重试后成功交付的次数
+const upstreamRetryStats = { rewinds: 0, recovered: 0 };
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
 // ── CC NDJSON → OpenAI SSE 转换 ────────────────────
 
 function createSseTranslator(model, completionId, created) {
@@ -246,13 +251,34 @@ async function handleChatCompletions(req, res) {
   const ccBody = buildCcRequest(openaiReq);
 
   // AbortController 用于客户端断连时真正打断 CC 上游（pi-commandcode-provider 模式）
-  const abortController = new AbortController();
+  // 每次尝试都换一个新的（已 abort 的 signal 不可复用）
+  let abortController = new AbortController();
   let aborted = false;
   // 提前初始化，断连回调/超时 catch 安全引用（避免块级作用域 ReferenceError）
   const startTime = Date.now();
   let bytesReceived = 0; let lastCcEvent = ''; let keepaliveCount = 0; let fullText = '';
   let reader = null;
   let translator = null;
+  let attempt = 0;
+  let upstreamError = null;   // 非流式路径解析出的上游语义错误（error 事件）
+  let delivered = false;      // 本次尝试是否真的把正常响应交付给了下游（用于重试后的日志/计数）
+
+  // 发起下一次尝试前，把本次尝试的上游连接收干净并记账。
+  // 只在「下游尚未收到任何字节」时调用 —— 下游没有开始过，重试才是无损的。
+  const rewindAttempt = async (message, fields) => {
+    try { reader?.cancel().catch(() => {}); } catch {}
+    try { abortController.abort(); } catch {}
+    upstreamRetryStats.rewinds++;
+    log('warn', message, {
+      path: '/v1/chat/completions',
+      model,
+      attempt,
+      maxAttempts: UPSTREAM_RETRY_MAX + 1,
+      elapsedMs: Date.now() - startTime,
+      ...fields,
+    });
+    await sleep(UPSTREAM_RETRY_BASE_MS * attempt);
+  };
 
   // 下游断连检测:必须在 await forwardWithRotation **之前**注册 —— close 只发一次,
   // 客户端若在上游等待期间断开,迟注册的监听器永远收不到事件:上游流会被完整
@@ -291,6 +317,22 @@ async function handleChatCompletions(req, res) {
       try { abortController.abort(); } catch {}
     }
   });
+
+  // 上游闪断重试循环：只在「传输层闪断」且「尚未向下游写出任何字节」时
+  // 才再来一遍；正常路径第一轮即 break。
+  // 注意：res.on('close') 的监听在上面、循环之外，只登记一次；重试不重复挂监听器。
+  attemptLoop: for (attempt = 1; attempt <= UPSTREAM_RETRY_MAX + 1; attempt++) {
+  // 退避期间客户端断开了：下游已经走了，再打一次上游只是白烧额度
+  if (attempt > 1 && aborted) {
+    log('info', 'Upstream retry abandoned (client disconnected during backoff)', {
+      path: '/v1/chat/completions', model, attempt, elapsedMs: Date.now() - startTime,
+    });
+    return;
+  }
+  // 每次尝试开始：重置本次请求的状态（上一次可能已被中断 / 半途失败）
+  abortController = new AbortController();
+  bytesReceived = 0; lastCcEvent = ''; keepaliveCount = 0; fullText = '';
+  reader = null; translator = null; upstreamError = null; delivered = false;
 
   try {
     // 首次初始化（fingerprint + lifecycle）
@@ -391,6 +433,13 @@ async function handleChatCompletions(req, res) {
           // 零输出只是它的表象（此时按 429 报会掩盖真实原因）。
           } else if (translator.incompleteDetail()) {
             const detail = translator.incompleteDetail();
+            // 尚未向下游写过任何字节：这次失败对下游等于没发生，退避后重打上游
+            if (!started && !aborted && attempt <= UPSTREAM_RETRY_MAX) {
+              await rewindAttempt('Upstream stream ended incomplete before first byte - retrying', {
+                reason: 'stream-incomplete', detail, bytesReceived,
+              });
+              continue attemptLoop;
+            }
             log('warn', 'Upstream stream incomplete', { path: '/v1/chat/completions', reason: detail });
             const err = incompleteUpstreamError(detail);
             try { if (!abortController.signal.aborted) abortController.abort(); } catch {}
@@ -412,12 +461,13 @@ async function handleChatCompletions(req, res) {
               started = true;
             }
             res.write(translator.getDoneEvent());
+            delivered = true;
           }
         }
       } catch (e) {
         if (aborted) {
           // 客户端已断连，只清理（close handler 已调用 abortController.abort()）
-          try { reader.cancel(); } catch {}
+          try { reader.cancel().catch(() => {}); } catch {}
         } else if (e.message === 'STREAM_IDLE_TIMEOUT') {
           log('warn', 'Stream idle timeout', {
             path: '/v1/chat/completions',
@@ -432,7 +482,7 @@ async function handleChatCompletions(req, res) {
             outputTokens: translator.outputTokens,
             cachedInputTokens: translator.cachedInputTokens,
           });
-          try { reader.cancel(); } catch {}
+          try { reader.cancel().catch(() => {}); } catch {}
           try { abortController.abort(); } catch {} // 打断 CC 上游，避免浪费 token
           timeoutStats.consecutive++;
           const timeoutMsg = timeoutStats.consecutive >= TIMEOUT_REDUCE_CONTEXT_THRESHOLD
@@ -450,7 +500,27 @@ async function handleChatCompletions(req, res) {
             // 下游若已僵死（不读也不断），由 CLIENT_DRAIN_TIMEOUT_MS 那条路径负责兜底。
             try { res.end(`data: ${JSON.stringify({ error: { message: timeoutMsg, type: 'rate_limit_error' }, retry_after: 5 })}\n\n`); } catch {}
           }
+        } else if (!started && !aborted && !translator?.upstreamError && attempt <= UPSTREAM_RETRY_MAX && isRetryableUpstreamError(e)) {
+          // 未吐字的传输层闪断（terminated / socket hang up / ECONNRESET ...）：
+          // 上游对下游从未开始过，退避后重打整个请求。
+          await rewindAttempt('Upstream stream terminated before first byte - retrying', {
+            reason: 'stream-error',
+            error: e.message,
+            cause: e.cause?.message || e.cause?.code || '',
+            bytesReceived,
+            lastCcEvent: lastCcEvent || '(none)',
+          });
+          continue attemptLoop;
         } else {
+          // 传输层错误不要覆盖已经解析到的语义错误（例如上游 SSE 的 error event 后断流）
+          if (translator?.upstreamError && !started) {
+            log('warn', 'Upstream stream error event (already captured); not overwriting', {
+              path: '/v1/chat/completions', model, status: translator.upstreamError.status,
+            });
+            try { abortController.abort(); } catch {}
+            sendJSON(res, translator.upstreamError.status, translator.upstreamError.body);
+            return;
+          }
           log('error', 'Stream error', { message: e.message });
           try { abortController.abort(); } catch {} // 打断 CC 上游
           if (!started) {
@@ -473,7 +543,6 @@ async function handleChatCompletions(req, res) {
       let sawFinish = false;
       let usage = null;
       let toolCalls = null;
-      let upstreamError = null;
       t.provider = () => ({ usage: usage || {}, finishReason });
 
       reader = ccResponse.body.getReader();
@@ -544,17 +613,20 @@ async function handleChatCompletions(req, res) {
       };
 
       const idle = createIdleWatchdog(NONSTREAM_IDLE_TIMEOUT_MS);
-      while (true) {
-        const result = await Promise.race([reader.read(), idle.arm()]);
-        const { done, value } = result;
-        if (done) break;
-        bytesReceived += value.length;
-        const chunkText = decoder.decode(value, { stream: true });
-        buf += chunkText;
-        // 无换行则不可能产生完整行，跳过全量 split（见 handleChatCompletions 流式段同处说明）
-        if (chunkText.indexOf('\n') !== -1) processLines();
+      try {
+        while (true) {
+          const result = await Promise.race([reader.read(), idle.arm()]);
+          const { done, value } = result;
+          if (done) break;
+          bytesReceived += value.length;
+          const chunkText = decoder.decode(value, { stream: true });
+          buf += chunkText;
+          // 无换行则不可能产生完整行，跳过全量 split（见 handleChatCompletions 流式段同处说明）
+          if (chunkText.indexOf('\n') !== -1) processLines();
+        }
+      } finally {
+        idle.dispose();
       }
-      idle.dispose();
       processLines();
 
       if (upstreamError) {
@@ -565,6 +637,12 @@ async function handleChatCompletions(req, res) {
       // 上游没有正常走完 finish —— 对齐 CLI 按可重试 502 处理，不谎报成功
       const incomplete = incompleteUpstreamDetail(sawFinish, finishReason);
       if (incomplete) {
+        if (!aborted && !upstreamError && attempt <= UPSTREAM_RETRY_MAX) {
+          await rewindAttempt('Upstream stream ended incomplete before first byte - retrying', {
+            reason: 'nonstream-incomplete', detail: incomplete, bytesReceived,
+          });
+          continue attemptLoop;
+        }
         log('warn', 'Upstream stream incomplete', { path: '/v1/chat/completions', reason: incomplete });
         const err = incompleteUpstreamError(incomplete);
         try { if (!abortController.signal.aborted) abortController.abort(); } catch {}
@@ -608,7 +686,15 @@ async function handleChatCompletions(req, res) {
       };
     })(),
       });
+      delivered = true;
     }
+    if (attempt > 1 && delivered) {
+      upstreamRetryStats.recovered++;
+      log('info', 'Upstream retry recovered', {
+        path: '/v1/chat/completions', model, attempt, elapsedMs: Date.now() - startTime,
+      });
+    }
+    break attemptLoop;
   } catch (e) {
     if (abortController.signal.aborted) {
       log('warn', 'Request cancelled (client disconnected before CC response)', {
@@ -616,6 +702,7 @@ async function handleChatCompletions(req, res) {
         model,
         completionId,
       });
+      return;
     } else if (e.message === 'STREAM_IDLE_TIMEOUT') {
       log('warn', 'Stream idle timeout', {
         path: '/v1/chat/completions',
@@ -628,7 +715,7 @@ async function handleChatCompletions(req, res) {
         lastCcEvent: lastCcEvent || '(none)',
         partialLen: fullText ? fullText.length : 0,
       });
-      try { reader?.cancel(); } catch {}
+      try { reader?.cancel().catch(() => {}); } catch {}
       try { abortController.abort(); } catch {} // 打断 CC 上游
       timeoutStats.consecutive++;
       const timeoutMsg = timeoutStats.consecutive >= TIMEOUT_REDUCE_CONTEXT_THRESHOLD
@@ -636,12 +723,32 @@ async function handleChatCompletions(req, res) {
         : 'Response timeout - request timed out';
       res.setHeader('Retry-After', '5');
       sendJSON(res, 429, { error: { message: timeoutMsg, type: 'rate_limit_error', input_tokens: 0 }, retry_after: 5 });
+    } else if (!aborted && !upstreamError && !translator?.upstreamError && attempt <= UPSTREAM_RETRY_MAX && isRetryableUpstreamError(e)) {
+      // 非流式尚未 sendJSON：整次尝试对下游从未开始过，退避后重打
+      await rewindAttempt('Upstream error before first byte - retrying', {
+        reason: 'nonstream-error',
+        error: e.message,
+        cause: e.cause?.message || e.cause?.code || '',
+        bytesReceived,
+      });
+      continue attemptLoop;
     } else {
+      if (upstreamError || translator?.upstreamError) {
+        const real = upstreamError || translator.upstreamError;
+        log('warn', 'Upstream error event (already captured); not overwriting', {
+          path: '/v1/chat/completions', status: real.status,
+        });
+        try { abortController.abort(); } catch {}
+        sendJSON(res, real.status, real.body);
+        return;
+      }
       log('error', 'Upstream error', { message: e.message });
       try { abortController.abort(); } catch {} // 打断 CC 上游
       sendJSON(res, 502, { error: { message: `Upstream error: ${e.message}`, type: 'proxy_error', input_tokens: 0 }, retry_after: 10 });
+      return;
     }
   }
+  } // end attemptLoop
 }
 
 export { handleChatCompletions };

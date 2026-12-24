@@ -191,8 +191,9 @@ function buildCcRequest(openaiReq) {
   }
   // CLI 总是下发 tools（没有工具时是空数组）—— 空数组与缺键在 wire 上可观测，这里对齐
   // CLI 的 toWireTools：只有 name / description / input_schema，没有 type 字段
+  // 名字原样透传（理由见下方已删除的 toWireToolName 注释）。
   body.params.tools = (tools || []).map(t => ({
-      name: toWireToolName(t.function?.name || t.name || ''),
+      name: t.function?.name || t.name || '',
       description: t.function?.description || t.description || '',
       input_schema: t.function?.parameters || t.input_schema || { type: 'object', properties: {} },
     }));
@@ -218,14 +219,20 @@ function buildCcRequest(openaiReq) {
   return body;
 }
 
-// CLI 发送前会重写部分工具名（resolveToolNameAlias / ow 表）
-const TOOL_NAME_ALIASES = {
-  bash_output: 'shell_output',
-  task_output: 'shell_output',
-  tool_search: 'search_tools',
-  read_multiple_files: 'read_file',
-};
-function toWireToolName(name) { return TOOL_NAME_ALIASES[name] || name; }
+// CLI 里确实存在两个改名的函数，但都不适用于反代：
+//
+//   toWireToolName(e){return e===rw?nw:e}      // rw="tool_search" → nw="search_tools"
+//     —— 只作用在 toWireMessages（tool-call 与 tool-result，两边同名），
+//        不作用在 toWireTools（声明原样下发）。它的存在前提是 CLI 自己退役过
+//        tool_search 这个名字，只有重放旧会话时历史里才会残留这个旧名。
+//
+//   resolveToolNameAlias(ow 表)                 // bash_output/task_output/read_multiple_files
+//     —— 被工具执行器调用：这是执行语义、不是 wire 变换。
+//
+// 反代没有这个前提：params.tools 由下游客户端给出，proxy 没有 catalog、没有退役名。
+// 若强行重命名，一旦客户端恰好声明了一个叫 tool_search 的工具，就会变成
+// 「声明 tool_search、消息 search_tools」—— 下游按自己声明的名字派发不到工具。
+// 因此这里全程原样透传。
 
 // CLI 的 toWireToolOutput：只取文本块，用 '\n' 拼接
 function toWireToolOutputValue(content) {
@@ -240,4 +247,4 @@ function tryParseJSON(str) {
   try { return JSON.parse(str); } catch { return {}; }
 }
 
-export { buildCcRequest, unsupportedResponseFormatError, toWireToolName, toWireToolOutputValue, tryParseJSON };
+export { buildCcRequest, unsupportedResponseFormatError, toWireToolOutputValue, tryParseJSON };

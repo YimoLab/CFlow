@@ -612,7 +612,7 @@ async function handleResponses(req, res) {
         }
       } catch (e) {
         if (aborted) {
-          try { reader.cancel(); } catch (e2) {}
+          try { reader.cancel().catch(() => {}); } catch (e2) {}
         } else if (e.message === 'STREAM_IDLE_TIMEOUT') {
           log('warn', 'Stream idle timeout', {
             path: '/v1/responses', model, streaming: true, timeoutMs: STREAM_IDLE_TIMEOUT_MS,

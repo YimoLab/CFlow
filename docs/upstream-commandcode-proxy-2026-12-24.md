@@ -1,6 +1,6 @@
 # commandcode-proxy 上游对齐调研（2026-12-24）
 
-- 落地状态：第一梯队 4 项（`a474cbc`、`40b338e`、`7e5c261`、`ce5dc48`）已移植并补回归测试；下文行号与描述基于移植前代码。
+- 落地状态：第一梯队 4 项（`a474cbc`、`40b338e`、`7e5c261`、`ce5dc48`）已移植并补回归测试；追加落地 `3cefa6b`（tool 名别名清理）与 `ce5a217`+`639fc6e`（上游闪断透明重试）；下文行号与描述基于移植前代码。
 - 本地：CFlow v0.1.16，HEAD `fbccabb`（2026-12-23 16:29）
 - 参考：<https://github.com/MAXeaglet/commandcode-proxy>，HEAD `c0c50af`（2026-12-21 14:48，Merge pull request #53）
 - 本地自述基线：`9bdfafc`（2026-09-16 09:13）——本地 `README.md:14-15` 与 `NOTICE` 的“协议层派生基线”。

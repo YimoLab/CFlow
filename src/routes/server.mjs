@@ -2,9 +2,10 @@
 import http from "http";
 import { CFG } from "../config.mjs";
 import { sendJSON } from "../http/respond.mjs";
-import { MAX_BODY_SIZE, STREAM_IDLE_TIMEOUT_MS, NONSTREAM_IDLE_TIMEOUT_MS, MAX_INFLIGHT, CLIENT_DRAIN_TIMEOUT_MS } from "../limits.mjs";
+import { MAX_BODY_SIZE, STREAM_IDLE_TIMEOUT_MS, NONSTREAM_IDLE_TIMEOUT_MS, MAX_INFLIGHT, CLIENT_DRAIN_TIMEOUT_MS, UPSTREAM_RETRY_MAX, UPSTREAM_RETRY_BASE_MS } from "../limits.mjs";
 import { log } from "../log.mjs";
 import { MODELS } from "../protocol/models.mjs";
+import { isRetryableUpstreamError } from "../protocol/upstream.mjs";
 import { handleChatCompletions } from "./chat.mjs";
 import { handleMessages } from "./messages.mjs";
 import { handleResponses } from "./responses.mjs";
@@ -100,6 +101,9 @@ process.on('unhandledRejection', (reason) => {
   if (reason?.name === 'AbortError' || reason?.code === 'ABORT_ERR') {
     // 客户端断连触发的 abort — 预期行为，静默处理
     log('info', 'Aborted request cleaned up');
+  } else if (isRetryableUpstreamError(reason)) {
+    // 上游传输层闪断造成的异步 rejection（如 socket terminated），已被重试机制或上层吸收
+    log('info', 'Upstream socket terminated asynchronously (handled)');
   } else {
     log('error', 'Unhandled rejection', { message: reason?.message || String(reason), stack: reason?.stack?.split('\n')[0] });
   }
@@ -137,6 +141,9 @@ server.listen(CFG.port, CFG.host, () => {
     keepAliveTimeout: `${KEEPALIVE_TIMEOUT_MS}ms (反代侧 keepalive_timeout 必须小于它)`,
     idleTimeouts: `stream ${STREAM_IDLE_TIMEOUT_MS}ms / nonstream ${NONSTREAM_IDLE_TIMEOUT_MS}ms`,
     maxInflight: MAX_INFLIGHT > 0 ? `${MAX_INFLIGHT} (global, /health exempt)` : 'unlimited (CC_MAX_INFLIGHT=0)',
+    upstreamRetry: UPSTREAM_RETRY_MAX > 0
+      ? `${UPSTREAM_RETRY_MAX} retries, base ${UPSTREAM_RETRY_BASE_MS}ms (only before first byte)`
+      : 'disabled (CC_UPSTREAM_RETRY_MAX=0)',
   });
   // host 非回环(issue #2 的局域网部署形态):管理 API 无鉴权且随监听地址一起
   // 对网络开放,必须把这件事显式喊出来,而不是等密钥库被扫到才发现
