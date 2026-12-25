@@ -1,4 +1,4 @@
-// 桌面版更新器(issue #11):GitHub Releases 检查 → 默认只提示不静默 →
+// 桌面版更新器(issue #11):GitHub Releases 检查(优先最新 Release 的 latest.json) → 默认只提示不静默 →
 // 用户确认后下载(sha256 校验)→ 「重启以更新」才落盘替换。
 // 可选「自动更新」开关(默认关):开启后 check → download → apply 全自动。
 //
@@ -22,8 +22,9 @@ const { pipeline } = require('node:stream/promises');
 
 const RELEASE_REPO = 'YimoLab/CFlow';
 const API_LATEST = `https://api.github.com/repos/${RELEASE_REPO}/releases/latest`;
+const LATEST_MANIFEST = `https://github.com/${RELEASE_REPO}/releases/latest/download/latest.json`;
 const RELEASE_PAGE = `https://github.com/${RELEASE_REPO}/releases/latest`;
-const CHECK_INTERVAL_MS = 6 * 60 * 60 * 1000; // 自动检查间隔:6h(未认证限额 60 次/h,绰绰有余)
+const CHECK_INTERVAL_MS = 6 * 60 * 60 * 1000; // 自动检查间隔:6h(优先 latest.json,不受未认证 API 配额影响)
 const FETCH_TIMEOUT_MS = 15000;
 
 /**
@@ -130,6 +131,26 @@ function digestToHex(digest) {
   if (typeof digest !== 'string') return '';
   const hex = digest.startsWith('sha256:') ? digest.slice(7) : digest;
   return /^[0-9a-f]{64}$/i.test(hex) ? hex.toLowerCase() : '';
+}
+
+/** latest.json → 与 GitHub Release API 同形的对象(供 pickAsset / check 复用);解析失败返回 null。 */
+function releaseFromManifest(manifest) {
+  if (!manifest || typeof manifest !== 'object') return null;
+  const version = String(manifest.version ?? '').trim().replace(/^v/i, '');
+  if (!parseVersion(version)) return null;
+  const assets = Array.isArray(manifest.assets) ? manifest.assets : [];
+  return {
+    tag_name: `v${version}`,
+    html_url: typeof manifest.releaseUrl === 'string' ? manifest.releaseUrl : `https://github.com/${RELEASE_REPO}/releases/tag/v${version}`,
+    body: typeof manifest.notes === 'string' ? manifest.notes : '',
+    published_at: typeof manifest.publishedAt === 'string' ? manifest.publishedAt : null,
+    assets: assets.filter(a => a && typeof a.name === 'string').map(a => ({
+      name: a.name,
+      size: Number.isFinite(a.size) ? a.size : 0,
+      browser_download_url: typeof a.url === 'string' ? a.url : '',
+      digest: digestToHex(a.sha256 || a.digest),
+    })),
+  };
 }
 
 // ── PowerShell 更新助手(应用退出后接管:等待 → 备份 → 替换/安装 → 拉起)──
@@ -260,6 +281,15 @@ function createUpdater(ctx) {
     } finally { clearTimeout(t); }
   }
 
+  /** 优先读 Release 的静态 latest.json(不耗 GitHub API 配额),失败再回退 API。 */
+  async function fetchLatestRelease() {
+    try {
+      const rel = releaseFromManifest(await fetchJson(LATEST_MANIFEST));
+      if (rel) return rel;
+    } catch (e) { log(`latest.json unavailable: ${e.message}`); }
+    return fetchJson(API_LATEST);
+  }
+
   /** 开启/关闭自动更新（只对支持原位替换的 Windows 打包版生效），设置落盘到 userData。 */
   function setAutoUpdate(enabled) {
     const next = enabled === true && canSelfUpdate;
@@ -297,7 +327,7 @@ function createUpdater(ctx) {
     const prev = state.status;
     if (manual) setState({ status: 'checking', error: null, manualCheck: true });
     try {
-      const rel = await fetchJson(API_LATEST);
+      const rel = await fetchLatestRelease();
       const latest = typeof rel.tag_name === 'string' ? rel.tag_name.replace(/^v/, '') : '';
       if (!latest) throw new Error('release 缺少 tag_name');
       const newer = compareVersions(latest, currentVersion) > 0;
@@ -491,4 +521,4 @@ function createUpdater(ctx) {
   };
 }
 
-module.exports = { createUpdater, parseVersion, compareVersions, pickAsset, digestToHex, RELEASE_REPO, buildStartProcessScript };
+module.exports = { createUpdater, parseVersion, compareVersions, pickAsset, digestToHex, releaseFromManifest, RELEASE_REPO, LATEST_MANIFEST, buildStartProcessScript };

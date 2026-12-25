@@ -44,8 +44,8 @@ The app makes requests to exactly three kinds of destinations:
    periodic `GET` to detect upstream protocol changes. No data is attached to
    this request beyond what any HTTP request inherently carries (e.g. your IP
    address to the registry).
-3. **GitHub Releases** (`https://api.github.com/repos/YimoLab/CFlow/releases/latest`
-   and its release asset URLs) — only from the desktop build's update checker:
+3. **GitHub Releases** (`https://github.com/YimoLab/CFlow/releases/latest/download/latest.json`,
+   `https://api.github.com/repos/YimoLab/CFlow/releases/latest` and its release asset URLs) — only from the desktop build's update checker:
    an anonymous `GET` at startup and roughly every six hours, plus an update
    package download when you confirm it (or enable the opt-in automatic
    update). GitHub's own privacy policy applies.
@@ -104,8 +104,8 @@ CFlow（"本应用"）是一个纯本地运行的反向代理桌面应用，
 2. **`https://registry.npmjs.org/command-code/latest`** —— 周期性的匿名
    `GET` 请求，用于检测上游协议变化。除任何 HTTP 请求天然携带的信息
    （如你的 IP 地址对注册表可见）外，不附加任何数据。
-3. **GitHub Releases**（`https://api.github.com/repos/YimoLab/CFlow/releases/latest`
-   及其发布资产地址）—— 仅桌面版的更新检查器使用：启动时与约每 6 小时
+3. **GitHub Releases**（`https://github.com/YimoLab/CFlow/releases/latest/download/latest.json`、
+   `https://api.github.com/repos/YimoLab/CFlow/releases/latest` 及其发布资产地址）—— 仅桌面版的更新检查器使用：启动时与约每 6 小时
    发一次匿名 `GET`，以及在你确认下载（或开启可选的自动更新）时下载更新包。
    适用 GitHub 自身的隐私政策。
 

@@ -8,7 +8,7 @@
 // 单端点失败不拦整账号(与 CLI 的 errors 数组同款,部分数据照常展示)。
 import { CFG } from '../config.mjs';
 import { log } from '../log.mjs';
-import { getClientVersion, apiUrl } from './upstream.mjs';
+import { getClientVersion, apiUrl, upstreamFetch } from './upstream.mjs';
 import { slugifyProjectPath, DEVICE_PROFILE } from './fingerprint.mjs';
 import { listUpstreamKeys, getUpstreamKeyById, renameUpstreamKey, getPinnedUpstreamKeyId, setPinnedUpstreamKeyId } from '../store/keys.mjs';
 import { syncFromWindowLimits, syncFromCredits, getWindowState, clearWindowBlock } from './window-state.mjs';
@@ -43,7 +43,7 @@ async function usageGet(path, params, apiKey) {
   const qs = params
     ? '?' + new URLSearchParams(Object.entries(params).filter(([, v]) => v != null)).toString()
     : '';
-  const res = await fetch(apiUrl(`/alpha${path}${qs}`), {
+  const res = await upstreamFetch(apiUrl(`/alpha${path}${qs}`), {
     headers: {
       'Authorization': `Bearer ${apiKey}`,
       'User-Agent': 'cli',

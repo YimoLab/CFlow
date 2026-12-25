@@ -3,7 +3,7 @@
 // refreshModels 供管理界面「一键刷新」:逐把启用的上游密钥试探,成功即更新动态缓存。
 import { CFG } from '../config.mjs';
 import { log } from '../log.mjs';
-import { getClientVersion } from './upstream.mjs';
+import { getClientVersion, upstreamFetch } from './upstream.mjs';
 import { listUpstreamKeys, getUpstreamKeyById } from '../store/keys.mjs';
 
 // 由 scripts/gen-models.mjs 从 command-code@1.100.1 包内
@@ -246,7 +246,7 @@ function httpStatusError(what, response) {
 }
 
 async function fetchPlanId(apiKey) {
-  const subscription = await fetch(`${CFG.apiBase}/alpha/billing/subscriptions`, {
+  const subscription = await upstreamFetch(`${CFG.apiBase}/alpha/billing/subscriptions`, {
     headers: { 'x-api-key': apiKey },
     signal: AbortSignal.timeout(10000),
   });
@@ -310,7 +310,7 @@ async function fetchModels(apiKey) {
   if (!apiKey || !CFG.useProviderModels) return applyPlanFilter(MODELS, apiKey);
 
   // 目录接口使用匿名请求。仅当本地有对应的有效列表时才发送条件头。
-  const fetchCatalog = (version) => fetch(`${CFG.apiBase}/provider/v1/models?view=client`, {
+  const fetchCatalog = (version) => upstreamFetch(`${CFG.apiBase}/provider/v1/models?view=client`, {
     headers: { accept: 'application/json', ...(version ? { 'if-none-match': `"${version}"` } : {}) },
     signal: AbortSignal.timeout(10000),
   });
@@ -362,7 +362,7 @@ async function refreshModels() {
       const full = await getUpstreamKeyById(k.id);
       if (!full) continue;
       try {
-        const response = await fetch(`${CFG.apiBase}/provider/v1/models?view=client`, {
+        const response = await upstreamFetch(`${CFG.apiBase}/provider/v1/models?view=client`, {
           headers: {
             'Authorization': `Bearer ${full.api_key}`,
             'User-Agent': 'cli',

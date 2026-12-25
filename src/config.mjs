@@ -38,6 +38,7 @@ export function defaults() {
     modelRefreshIntervalMs: 5 * 60 * 1000,  // 5 minutes
     accountUsageRefreshMs: 5 * 60 * 1000,  // 账号用量自动刷新间隔(0 = 关闭);同时驱动窗口轮转状态的收敛
     zdr: false,
+    upstreamProxy: '',            // 上游 HTTP 代理，如 http://127.0.0.1:7890（issue #18）
     cliMode: 'agent', // 信封 mode。服务端枚举（真机 400 报出来的）：agent|learning|custom-agent|custom-agent-create|title-gen|tool-desc|compact|vision
     cliSessionMode: 'interactive', // lifecycle metadata 的 mode —— 注意这是另一个枚举：interactive | non-interactive
     fingerprintSalt: '',
@@ -81,6 +82,7 @@ function applyEnvOverrides(cfg) {
   if (process.env.CC_CLI_MODE) cfg.cliMode = process.env.CC_CLI_MODE;
   if (process.env.CC_CLI_SESSION_MODE) cfg.cliSessionMode = process.env.CC_CLI_SESSION_MODE;
   if (process.env.CC_EMPTY_SYSTEM_PLACEHOLDER) cfg.emptySystemPlaceholder = process.env.CC_EMPTY_SYSTEM_PLACEHOLDER !== 'false';
+  if (process.env.CC_UPSTREAM_PROXY) cfg.upstreamProxy = process.env.CC_UPSTREAM_PROXY;
   return cfg;
 }
 
@@ -117,6 +119,7 @@ const ENV_KEYS = {
   fingerprintSalt: 'CC_FINGERPRINT_SALT', deviceProjectDir: 'CC_DEVICE_PROJECT_DIR',
   cliMode: 'CC_CLI_MODE', cliSessionMode: 'CC_CLI_SESSION_MODE',
   emptySystemPlaceholder: 'CC_EMPTY_SYSTEM_PLACEHOLDER',
+  upstreamProxy: 'CC_UPSTREAM_PROXY',
 };
 
 /** 当前被环境变量覆写的配置键列表(这些键改配置文件不会生效)。 */

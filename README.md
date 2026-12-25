@@ -86,7 +86,7 @@
 - 管理界面免登录（仅监听回环地址，浏览器跨站写由 Origin 校验拦截）。
 - 关闭窗口后服务在**后台继续运行**（托盘图标常驻，默认 `http://127.0.0.1:3050`）；从托盘菜单「退出」才真正结束。端口被占用时自动向后尝试。
 - **窗口外观**：Windows 端使用自绘标题栏（设置 → 标题栏风格），可选 `Windows`（左侧图标 + CFlow，右上角最小化 / 最大化 / 关闭）或 `macOS`（左上角红黄绿交通灯、居中标题），切换后重启应用生效；macOS 端始终保留系统原生标题栏，不显示该选项。
-- **在线更新**：启动后与每 6 小时自动检查 GitHub Releases，托盘菜单与「设置 → 软件更新」也可手动检查，能看到当前版本 → 最新版本与更新说明；发现新版本的弹窗里也会展示「版本更新内容」，点「前往更新」可直接下载并在就绪后应用。默认只提示：下载经 SHA-256 校验，点「重启以更新」才替换程序文件。可在「设置 → 软件更新 → 自动更新」显式开启自动更新（默认关闭）：发现新版本后自动下载、校验并退出重启安装，会中断正在处理的请求。替换前旧文件备份到 `rollback/`，新版起不来自动回滚。`data/`（`ccp.db` + `config.json` + 日志）永不参与更新。断网 / API 限流时静默跳过。Windows 安装版 / 便携版支持一键重启更新（需发布 `*-Update-*.zip` 资产）；macOS 未签名不支持原位替换，提供「下载 + 在 Finder 中显示」引导。
+- **在线更新**：启动后与每 6 小时自动检查 GitHub Releases（优先读取 Release 附带的 `latest.json` 静态清单，读不到再回退 GitHub API），托盘菜单与「设置 → 软件更新」也可手动检查，能看到当前版本 → 最新版本与更新说明；发现新版本的弹窗里也会展示「版本更新内容」，点「前往更新」可直接下载并在就绪后应用。默认只提示：下载经 SHA-256 校验，点「重启以更新」才替换程序文件。可在「设置 → 软件更新 → 自动更新」显式开启自动更新（默认关闭）：发现新版本后自动下载、校验并退出重启安装，会中断正在处理的请求。替换前旧文件备份到 `rollback/`，新版起不来自动回滚。`data/`（`ccp.db` + `config.json` + 日志）永不参与更新。断网 / API 限流时静默跳过。Windows 安装版 / 便携版支持一键重启更新（需发布 `*-Update-*.zip` 资产）；macOS 未签名不支持原位替换，提供「下载 + 在 Finder 中显示」引导。
 - 桌面版未做代码签名：macOS 从网络下载的安装包**首次打开会被 Gatekeeper 误报「已损坏」**（未签名应用 + 浏览器下载的隔离标记所致，文件本身完好；右键→打开对此无效）。把应用拖入「应用程序」后，在终端执行一次：
   ```bash
   xattr -cr "/Applications/CFlow.app"
@@ -136,7 +136,7 @@ docker compose logs -f
 - 监听地址 / 端口**不进**管理界面设置（被环境变量固定，设置页已禁改）：对外端口改 compose 的 `ports`；仅需本机 + 反代时可改回 `127.0.0.1:3050:3050`。
 - 首次配置：浏览器打开管理界面输入 admin token 后配置，或直接编辑宿主机 `./data/config.json` 后 `docker compose restart`（HOST/PORT 不会回写进文件）。
 - 更稳妥的公网形态是反代之后 + TLS。反代三要点：`proxy_set_header Host $host`（管理写操作的同源 Origin 校验依赖它）、`proxy_buffering off`（`/v1` SSE 流式）、`keepalive_timeout` ≤ 60s。
-- 升级：方式 A `docker compose pull && docker compose up -d`；方式 B `git pull && docker compose up -d --build`。管理界面会自动检查 GitHub 最新版本并在顶部/设置页提示（只提示、不自动更新，按上述命令手动更新镜像即可）。备份：拷走 `./data/` 即可。
+- 升级：方式 A `docker compose pull && docker compose up -d`；方式 B `git pull && docker compose up -d --build`。管理界面会自动检查 GitHub 最新版本（优先 Release 的 `latest.json`，读不到回退 GitHub API）并在顶部/设置页提示（只提示、不自动更新，按上述命令手动更新镜像即可）。备份：拷走 `./data/` 即可。
 - **内存 ≤ 1GB 的服务器**：前端构建（vite + echarts）可能 OOM，请走方式 A 直接拉现成镜像，不要在服务器上构建。
 
 <details>
@@ -321,6 +321,7 @@ Windows 设备身份**——CPU / 内存 / 时区 / MAC / MachineGuid / 主机�
 | `useProviderModelsWithPlanFilter` | `false` | 使用当前 API Key 的订阅套餐过滤模型列表 |
 | `modelRefreshIntervalMs` | `300000` | 模型列表缓存时长 |
 | `zdr` | `false` | 附加 `x-cmd-zdr: 1` 头走 ZDR 通道（env `CMD_ZDR=1`） |
+| `upstreamProxy` | 空 | 上游 HTTP 代理，如 `http://127.0.0.1:7890`（env `CC_UPSTREAM_PROXY`）：仅 CC 上游请求走 `http://` CONNECT 隧道，本机 `/health` 与 npm 版本检查不走 |
 | `cliMode` / `cliSessionMode` | `agent` / `interactive` | 信封与 lifecycle 枚举（env `CC_CLI_MODE` / `CC_CLI_SESSION_MODE`） |
 | `fingerprintSalt` | 空 | 成批更换设备指纹的逃生口（env `CC_FINGERPRINT_SALT`） |
 | `deviceProjectDir` | 内置 Windows 路径 | 伪造项目目录（env `CC_DEVICE_PROJECT_DIR`） |
@@ -330,7 +331,9 @@ Windows 设备身份**——CPU / 内存 / 时区 / MAC / MachineGuid / 主机�
 | `titlebarStyle` | `auto` | 桌面版标题栏风格：`auto` / `windows` 为 Windows 自绘，`mac` 为仿 macOS 交通灯；仅非 macOS 生效，macOS 始终使用系统原生标题栏 |
 
 上游自 1.96.0 起按 `x-command-code-version` 做最低版本闸门，协议已对齐 `command-code 1.96.2`
-（`/v1/generate` 等 `/v1` 路由；`/alpha` 只保留账号用量与 whoami 探活）。
+（`/v1/generate` 等 `/v1` 路由；`/alpha` 只保留账号用量与 whoami 探活）。`x-command-code-version`
+与 lifecycle 的 `cliVersion` 默认启动时从 npm 拉取并每 24 小时刷新，失败保留当前值；可用
+`CC_VERSION` 固定、`CC_VERSION_REFRESH_MS` 调间隔、`CC_VERSION_URL` 换源。
 
 ### 运行时旋钮（仅环境变量）
 
@@ -346,6 +349,9 @@ Windows 设备身份**——CPU / 内存 / 时区 / MAC / MachineGuid / 主机�
 | `CC_UPSTREAM_RETRY_BASE_MS` | `400` | 重试退避基数，第 n 次等待 n×该值（ms） |
 | `CC_CLIENT_DRAIN_TIMEOUT_MS` | `0`（关） | 客户端不读响应时的排空超时 |
 | `CC_KEEPALIVE_TIMEOUT_MS` | `65000` | keep-alive（反代侧须小于它） |
+| `CC_VERSION` | 空 | 固定 `x-command-code-version` / lifecycle `cliVersion` 的版本号；设置后关闭自动拉取 |
+| `CC_VERSION_REFRESH_MS` | `86400000`（24 小时） | 自动拉取最新 `command-code` 版本的间隔；`0` 同时关闭启动拉取与定时刷新 |
+| `CC_VERSION_URL` | npm `command-code/latest`（失败时回退 `registry.npmmirror.com`） | 自定义版本源，返回带 `version` 字段的 JSON |
 
 ## 安全与部署
 

@@ -116,6 +116,13 @@ jobs:
           path: artifacts
           merge-multiple: true
 
+      # 静态更新清单:更新检查先取 releases/latest/download/latest.json,
+      # 不经过 api.github.com(GitHub REST 未认证配额按出口 IP 共享,容易限流)。
+      - name: Build latest.json update manifest
+        run: |
+          node scripts/release-manifest.mjs "${GITHUB_REF_NAME}" artifacts release-notes.md > artifacts/latest.json
+          cat artifacts/latest.json
+
       # docker-release 与本工作流同 tag 并发,谁先建 Release 不确定;
       # create 撞「tag 已存在」时降级为向已有 Release 补传资产(v0.2.10 实测踩过)
       - name: Create GitHub Release
@@ -127,8 +134,8 @@ jobs:
           if ! gh release create "${GITHUB_REF_NAME}" \
             --title "${GITHUB_REF_NAME}" \
             --notes-file release-notes.md \
-            artifacts/*.dmg artifacts/*.exe artifacts/*-mac.zip artifacts/*-Update-*.zip; then
+            artifacts/*.dmg artifacts/*.exe artifacts/*-mac.zip artifacts/*-Update-*.zip artifacts/latest.json; then
             gh release edit "${GITHUB_REF_NAME}" --notes-file release-notes.md
             gh release upload "${GITHUB_REF_NAME}" \
-              artifacts/*.dmg artifacts/*.exe artifacts/*-mac.zip artifacts/*-Update-*.zip --clobber
+              artifacts/*.dmg artifacts/*.exe artifacts/*-mac.zip artifacts/*-Update-*.zip artifacts/latest.json --clobber
           fi

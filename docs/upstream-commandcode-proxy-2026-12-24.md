@@ -1,6 +1,6 @@
 # commandcode-proxy 上游对齐调研（2026-12-24）
 
-- 落地状态：第一梯队 4 项（`a474cbc`、`40b338e`、`7e5c261`、`ce5dc48`）已移植并补回归测试；追加落地 `3cefa6b`（tool 名别名清理）、`ce5a217`+`639fc6e`（上游闪断透明重试）、Responses 图片通道整组 `2eccdbf`→`aa4a3c1`+`7f6bf21`+`8c45a05`、API v1 / 1.96.2 整套（`18c7484`+`553b09b`+`fecbba3`+`5ab921d`）、以及模型套餐过滤一组（`f453bc5`+`2cb67b7`+`7470e28`+`768a67d`+`82ff5f7`+`8f565eb`+`5ab921d`）；下文行号与描述基于移植前代码。
+- 落地状态：第一梯队 4 项（`a474cbc`、`40b338e`、`7e5c261`、`ce5dc48`）已移植并补回归测试；追加落地 `3cefa6b`（tool 名别名清理）、`ce5a217`+`639fc6e`（上游闪断透明重试）、Responses 图片通道整组 `2eccdbf`→`aa4a3c1`+`7f6bf21`+`8c45a05`、API v1 / 1.96.2 整套（`18c7484`+`553b09b`+`fecbba3`+`5ab921d`）、以及模型套餐过滤一组（`f453bc5`+`2cb67b7`+`7470e28`+`768a67d`+`82ff5f7`+`8f565eb`+`5ab921d`）、上游代理（`82eaa11`+`b0e7cc4`+`cce214d`）与自动版本刷新（`95cb00a`）；下文行号与描述基于移植前代码。
 - 本地：CFlow v0.1.16，HEAD `fbccabb`（2026-12-23 16:29）
 - 参考：<https://github.com/MAXeaglet/commandcode-proxy>，HEAD `c0c50af`（2026-12-21 14:48，Merge pull request #53）
 - 本地自述基线：`9bdfafc`（2026-09-16 09:13）——本地 `README.md:14-15` 与 `NOTICE` 的“协议层派生基线”。

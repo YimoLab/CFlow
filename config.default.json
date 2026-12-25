@@ -11,5 +11,6 @@
   "useProviderModelsWithPlanFilter": false,
   "modelRefreshIntervalMs": 300000,
   "accountUsageRefreshMs": 300000,
-  "zdr": false
+  "zdr": false,
+  "upstreamProxy": ""
 }

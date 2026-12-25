@@ -1,5 +1,9 @@
 // 派生自 MAXeaglet/commandcode-proxy(MIT,基线 9bdfafc)的单文件 proxy.mjs —— 纯移动拆分,实现与原注释逐字保留。
 // 唯一适配:原模块级 let consecutiveTimeouts 被三个路由模块读写,改为导出可变对象 timeoutStats(语义不变)。
+import http from 'http';
+import https from 'https';
+import tls from 'tls';
+import { Readable } from 'stream';
 import crypto from 'crypto';
 import { CFG, DEFAULT_CLIENT_VERSION } from '../config.mjs';
 import { slugifyProjectPath, DEVICE_PROFILE } from './fingerprint.mjs';
@@ -9,7 +13,27 @@ import { log, summarizeUpstreamError } from '../log.mjs';
 // 旧的 /alpha 前缀已废弃。clientVersion 仍可单独覆写。
 const CC_PROTOCOL_VERSION = '1.96.2';
 const CLIENT_VERSION_RE = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/;
-const CC_VERSION_REFRESH_MS = 24 * 60 * 60 * 1000; // 24h — 检查一次是否发生漂移
+const CC_FALLBACK_VERSION = DEFAULT_CLIENT_VERSION;
+// ── CC CLI 版本：启动拉取 + 每 24 小时刷新 ─────────────
+// x-command-code-version 与 lifecycle.cliVersion 跟随 npm 上 command-code 的最新版：
+// 启动立即拉一次，之后按 CC_VERSION_REFRESH_MS（默认 24h）刷新。拉取失败或返回
+// 非法版本时保留当前值，不阻塞启动与请求。CC_VERSION 可固定版本并关闭自动拉取。
+// 协议形状仍以本仓库已对齐的 command-code@1.96.2 为基线；自动更新只改版本号，
+// 若新版本带来协议变化，需要按新包复核实现。
+const CC_VERSION_REFRESH_MS = (() => {
+  const ms = Number.parseInt(process.env.CC_VERSION_REFRESH_MS ?? '', 10);
+  return Number.isFinite(ms) && ms >= 0 ? ms : 24 * 60 * 60 * 1000; // 0 = 关闭启动拉取与定时刷新
+})();
+const CC_VERSION_URLS = (() => {
+  const custom = (process.env.CC_VERSION_URL || '').trim();
+  return custom ? [custom] : [
+    'https://registry.npmjs.org/command-code/latest',
+    'https://registry.npmmirror.com/command-code/latest',
+  ];
+})();
+const CC_VERSION_PIN = (process.env.CC_VERSION || '').trim() || null;
+const CC_VERSION_RE = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/;
+let CC_VERSION = CC_VERSION_PIN || CC_FALLBACK_VERSION;
 let lastInvalidClientVersion = null;
 
 // 1.95.0 起官方 CLI 改走 /v1，旧 /alpha 前缀已废弃（1.96.2 对齐）。
@@ -20,55 +44,219 @@ function apiUrl(path) {
 
 function getClientVersion() {
   const raw = String(CFG.clientVersion ?? '').trim();
-  if (CLIENT_VERSION_RE.test(raw)) return raw;
-  if (raw && raw !== lastInvalidClientVersion) {
-    lastInvalidClientVersion = raw;
-    log('warn', 'Invalid clientVersion, falling back to default', {
-      clientVersion: raw, fallback: DEFAULT_CLIENT_VERSION,
-    });
+  if (raw && raw !== DEFAULT_CLIENT_VERSION) {
+    if (CLIENT_VERSION_RE.test(raw)) return raw;
+    if (raw !== lastInvalidClientVersion) {
+      lastInvalidClientVersion = raw;
+      log('warn', 'Invalid clientVersion, falling back to default', {
+        clientVersion: raw, fallback: CC_VERSION,
+      });
+    }
   }
-  return DEFAULT_CLIENT_VERSION;
+  return CC_VERSION;
 }
 
-// ── 版本漂移检测（只告警，不改版本号） ─────────────
-// npm 上出现新版本时提醒更新 clientVersion；实际发送的版本只由配置决定。
-// 漂移状态(供 Web 界面展示):只记录最近一次检查结果,不改变检测行为。
+// ── 上游 HTTP(S) 代理（issue #18）────────────────────
+// 仅作用于发往 CC 上游的请求（/v1/generate、/provider/v1/models、预请求等）。
+// 本地监听、/health 与 npm registry 版本检查都不经过代理。
+//
+// 零依赖实现：自己建立 CONNECT 隧道，再用 node:https 复用同一个 socket，
+// 因此不需要 undici / https-proxy-agent，engines >=18 也能用。
+// 注意 Node 原生 fetch 不读 HTTPS_PROXY/HTTP_PROXY；官方的环境变量方案需要
+// Node >= 22.21 / 24.5 并设 NODE_USE_ENV_PROXY=1（README 有说明）。
+const UPSTREAM_PROXY = CFG.upstreamProxy || '';
+const PROXY_CONNECT_TIMEOUT_MS = 15000;
+
+// 代理 URL 可能带 user:pass —— 任何日志/错误消息都只允许出现 host:port。
+function redactProxyUrl(raw) {
+  if (!raw) return '(direct)';
+  try {
+    const u = new URL(raw);
+    return `${u.protocol}//${u.hostname}${u.port ? ':' + u.port : ''}`;
+  } catch {
+    return '(invalid upstreamProxy)';
+  }
+}
+
+function parseProxyUrl(raw) {
+  let u;
+  try {
+    u = new URL(raw);
+  } catch {
+    // 不回显原串：里面可能就是口令
+    throw new Error('upstreamProxy is not a valid URL (expected http://host:port)');
+  }
+  if (u.protocol !== 'http:') {
+    throw new Error(`upstreamProxy only supports http:// (CONNECT) proxies, got ${u.protocol}//`);
+  }
+  const auth = u.username
+    ? 'Basic ' + Buffer.from(`${decodeURIComponent(u.username)}:${decodeURIComponent(u.password)}`).toString('base64')
+    : null;
+  return { host: u.hostname, port: Number.parseInt(u.port || '80', 10), auth };
+}
+
+// 启动即校验：写错的代理地址应当立刻拒绝启动，而不是每个请求各 502 一次。
+if (UPSTREAM_PROXY) {
+  try {
+    parseProxyUrl(UPSTREAM_PROXY);
+  } catch (e) {
+    log('error', 'Invalid upstreamProxy, refusing to start', {
+      error: e.message, value: redactProxyUrl(UPSTREAM_PROXY),
+    });
+    process.exit(1);
+  }
+  log('info', 'Upstream requests will go through the configured proxy', {
+    proxy: redactProxyUrl(UPSTREAM_PROXY),
+  });
+}
+
+/** Response 的 headers 需要字符串值；node 的 set-cookie 是数组，展开为多行。 */
+function headersToInit(raw) {
+  const out = [];
+  for (const [k, v] of Object.entries(raw)) {
+    if (Array.isArray(v)) { for (const item of v) out.push([k, String(item)]); }
+    else if (v !== undefined) out.push([k, String(v)]);
+  }
+  return out;
+}
+
+/** 经 HTTP 代理发上游请求，返回与 fetch 兼容的 Response（.ok/.status/.text()/.body）。 */
+async function proxyFetch(urlStr, options = {}) {
+  const proxy = parseProxyUrl(UPSTREAM_PROXY);
+  const u = new URL(urlStr);
+  const isTls = u.protocol === 'https:';
+  const port = Number.parseInt(u.port || (isTls ? '443' : '80'), 10);
+  const target = `${u.hostname}:${port}`;
+  const { signal, body } = options;
+  const onAbort = (fn) => { if (signal) signal.addEventListener('abort', fn, { once: true }); };
+
+  // 1. CONNECT 隧道 —— 代理只做裸字节转发，TLS 由本端端到端完成
+  const rawSocket = await new Promise((resolve, reject) => {
+    const connectReq = http.request({
+      host: proxy.host,
+      port: proxy.port,
+      method: 'CONNECT',
+      path: target,
+      headers: { Host: target, ...(proxy.auth ? { 'Proxy-Authorization': proxy.auth } : {}) },
+      timeout: PROXY_CONNECT_TIMEOUT_MS,
+    });
+    connectReq.on('connect', (res, socket) => {
+      if (res.statusCode !== 200) {
+        socket.destroy();
+        reject(new Error(`upstream proxy CONNECT ${target} failed: HTTP ${res.statusCode}`));
+        return;
+      }
+      resolve(socket);
+    });
+    connectReq.on('timeout', () => connectReq.destroy(new Error('upstream proxy CONNECT timeout')));
+    connectReq.on('error', reject);
+    onAbort(() => { try { connectReq.destroy(); } catch {} });
+    connectReq.end();
+  });
+
+  // 2. 隧道上做 TLS（证书按目标主机名校验，不做任何降级）
+  let socket = rawSocket;
+  if (isTls) {
+    socket = tls.connect({ socket: rawSocket, servername: u.hostname });
+    await new Promise((resolve, reject) => {
+      socket.once('secureConnect', resolve);
+      socket.once('error', reject);
+      onAbort(() => { try { socket.destroy(); } catch {} });
+    });
+  }
+
+  // 3. 复用隧道 socket 发请求
+  return await new Promise((resolve, reject) => {
+    const mod = isTls ? https : http;
+    const req = mod.request({
+      host: u.hostname,
+      port,
+      path: u.pathname + u.search,
+      method: options.method || 'GET',
+      headers: options.headers || {},
+      createConnection: () => socket,
+    }, (res) => {
+      // 204/205/304 按规范不允许带 body，Response 构造器会直接抛 —— 这两个状态必须传 null，
+      // 同时把连接排空，避免隧道 socket 悬着。
+      const nullBodyStatus = res.statusCode === 204 || res.statusCode === 205 || res.statusCode === 304;
+      if (nullBodyStatus) { try { res.resume(); } catch {} }
+      resolve(new Response(nullBodyStatus ? null : Readable.toWeb(res), {
+        status: res.statusCode,
+        statusText: res.statusMessage,
+        headers: headersToInit(res.headers),
+      }));
+    });
+    req.on('error', reject);
+    onAbort(() => { try { req.destroy(); } catch {} });
+    if (body !== undefined && body !== null) req.write(body);
+    req.end();
+  });
+}
+
+/** 上游请求入口：配了代理走隧道，否则用原生 fetch（默认路径行为完全不变）。 */
+function upstreamFetch(urlStr, options) {
+  return UPSTREAM_PROXY ? proxyFetch(urlStr, options) : fetch(urlStr, options);
+}
+
+// 版本状态(供 Web 界面展示):记录最近一次检查结果。
 export const driftStatus = {
   lastCheckedAt: null, latestVersion: null, protocolVersion: CC_PROTOCOL_VERSION,
   clientVersion: getClientVersion(), changed: false, lastError: null,
 };
 
-async function checkProtocolDrift() {
-  driftStatus.lastCheckedAt = Date.now();
-  driftStatus.lastError = null;
-  const advertised = getClientVersion();
-  driftStatus.clientVersion = advertised;
-  try {
-    const url = 'https://registry.npmjs.org/command-code/latest';
-    const res = await fetch(url, { signal: AbortSignal.timeout(10000) });
-    if (!res.ok) throw new Error(`npm responded with ${res.status}`);
-    const pkg = await res.json();
-    const latest = typeof pkg?.version === 'string' ? pkg.version : null;
-    if (latest) {
-      driftStatus.latestVersion = latest;
-      driftStatus.changed = latest !== advertised;
-    }
-    if (latest && latest !== advertised) {
-      log('warn', 'CC CLI version drift: advertised clientVersion differs from npm latest; bump config.clientVersion to stay current', {
-        protocolVersion: CC_PROTOCOL_VERSION, clientVersion: advertised, latest,
+async function fetchLatestCCVersion() {
+  let lastError = null;
+  for (const url of CC_VERSION_URLS) {
+    try {
+      const res = await fetch(url, {
+        headers: { Accept: 'application/json' },
+        signal: AbortSignal.timeout(10000),
       });
-    } else if (latest) {
-      log('info', 'CC CLI advertised version in sync', {
-        protocolVersion: CC_PROTOCOL_VERSION, clientVersion: advertised,
-      });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const pkg = await res.json();
+      const latest = typeof pkg?.version === 'string' ? pkg.version.trim() : '';
+      if (!CC_VERSION_RE.test(latest)) {
+        throw new Error(`invalid version: ${JSON.stringify(pkg?.version)}`);
+      }
+      return { latest, url };
+    } catch (e) {
+      lastError = e;
     }
-  } catch (e) {
-    driftStatus.lastError = e.message;
-    log('warn', 'CC version check failed', { error: e.message });
   }
+  throw lastError || new Error('no version endpoints configured');
 }
-checkProtocolDrift(); // 启动时立即检查
-setInterval(checkProtocolDrift, CC_VERSION_REFRESH_MS);
+
+function refreshCCVersion() {
+  if (CC_VERSION_PIN || CC_VERSION_REFRESH_MS === 0) return Promise.resolve();
+  return fetchLatestCCVersion().then(({ latest, url }) => {
+    const previous = CC_VERSION;
+    CC_VERSION = latest;
+    driftStatus.lastCheckedAt = Date.now();
+    driftStatus.latestVersion = latest;
+    driftStatus.clientVersion = getClientVersion();
+    driftStatus.changed = latest !== previous;
+    driftStatus.lastError = null;
+    if (latest !== previous) {
+      log('info', 'CC CLI version updated from npm', { version: latest, previous, source: url });
+    } else {
+      log('info', 'CC CLI version is current', { version: latest, source: url });
+    }
+  }).catch((e) => {
+    driftStatus.lastCheckedAt = Date.now();
+    driftStatus.lastError = e?.message || String(e);
+    log('warn', 'CC version fetch failed, keeping current', {
+      version: CC_VERSION, error: e?.message || String(e),
+    });
+  });
+}
+
+if (CC_VERSION_PIN) {
+  log('info', 'CC CLI version pinned by CC_VERSION', { version: CC_VERSION });
+} else if (CC_VERSION_REFRESH_MS > 0) {
+  refreshCCVersion(); // 启动时立即拉取（异步，不阻塞监听）
+  const ccVersionTimer = setInterval(refreshCCVersion, CC_VERSION_REFRESH_MS);
+  ccVersionTimer.unref?.();
+}
 
 // 连续超时计数：连续 3 次超时才提醒压缩上下文，任意成功请求后重置
 const timeoutStats = { consecutive: 0 };
@@ -377,7 +565,7 @@ async function forwardToCC(body, apiKey, incomingHeaders = {}, signal, promptCac
     headers['x-cmd-zdr'] = '1';
   }
 
-  const response = await fetch(url, {
+  const response = await upstreamFetch(url, {
     method: 'POST',
     headers,
     body: JSON.stringify(body),
@@ -401,7 +589,8 @@ function toOpenAIFinishReason(finishReason) {
 }
 
 export {
-  CC_PROTOCOL_VERSION, getClientVersion, apiUrl, CC_VERSION_REFRESH_MS, checkProtocolDrift,
+  CC_PROTOCOL_VERSION, CC_VERSION, getClientVersion, apiUrl, CC_VERSION_REFRESH_MS,
+  UPSTREAM_PROXY, redactProxyUrl, parseProxyUrl, proxyFetch, upstreamFetch,
   timeoutStats, TIMEOUT_REDUCE_CONTEXT_THRESHOLD,
   generateTraceparent,
   normalizeUsage, anthropicInputTokens, eventFinishReason, mapFinishReason, toOpenAIFinishReason, OPENAI_FINISH_REASONS,

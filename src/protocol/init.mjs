@@ -2,7 +2,7 @@
 import crypto from 'crypto';
 import { CFG } from '../config.mjs';
 import { log } from '../log.mjs';
-import { getClientVersion, apiUrl } from './upstream.mjs';
+import { getClientVersion, apiUrl, upstreamFetch } from './upstream.mjs';
 import { getOrCreateKeyState } from './keystate.mjs';
 
 // ── 初始化预请求（fingerprint + lifecycle，首次 + 每 8h+2h 抖动；未全成功 1~5min 后重试） ────
@@ -33,7 +33,7 @@ async function ensureInitialized(apiKey, signal) {
     // 两个 fetch 的失败都被各自 catch 消化(只记 state 不外抛),所以用返回值收集本次
     // 尝试的真实成败 —— 中断(AbortError)也算未完成,一并交给短间隔重试。
     const results = await Promise.all([
-      fetch(apiUrl('/v1/fingerprint/record'), {
+      upstreamFetch(apiUrl('/v1/fingerprint/record'), {
         method: 'POST', headers, signal,
         body: JSON.stringify(fingerprint),
       }).then(r => {
@@ -49,7 +49,7 @@ async function ensureInitialized(apiKey, signal) {
         return false;
       }),
 
-      fetch(apiUrl('/v1/lifecycle-events'), {
+      upstreamFetch(apiUrl('/v1/lifecycle-events'), {
         method: 'POST', headers, signal,
         body: JSON.stringify({
           eventType: 'cli_session_exists',

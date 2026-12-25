@@ -6,7 +6,7 @@ import { createRequire } from 'node:module';
 import { join } from 'node:path';
 
 const require_ = createRequire(import.meta.url);
-const { compareVersions, parseVersion, pickAsset, digestToHex, createUpdater, RELEASE_REPO, buildStartProcessScript } = require_('../desktop/updater.cjs');
+const { compareVersions, parseVersion, pickAsset, digestToHex, createUpdater, RELEASE_REPO, LATEST_MANIFEST, releaseFromManifest, buildStartProcessScript } = require_('../desktop/updater.cjs');
 
 test('parseVersion:接受/拒绝的标签形态', () => {
   assert.deepEqual(parseVersion('v0.2.14'), { major: 0, minor: 2, patch: 14, pre: '' });
@@ -102,6 +102,53 @@ test('buildStartProcessScript:带空格路径加引号并转义单引号(Windows
   assert.ok(!s.includes("a'b"));
 });
 
+test('releaseFromManifest: latest.json 转成 Release 同形对象并保留 sha256', () => {
+  const rel = releaseFromManifest(manifestFromRelease(releaseJson('0.2.15')));
+  assert.equal(rel.tag_name, 'v0.2.15');
+  assert.equal(rel.body, '修复若干问题');
+  assert.equal(rel.assets[0].browser_download_url, 'https://example.com/' + rel.assets[0].name);
+  assert.equal(rel.assets[0].digest, 'f'.repeat(64));
+  assert.equal(releaseFromManifest({ version: 'bad' }), null);
+});
+
+test('状态机:检查更新优先读 latest.json,成功时不再请求 GitHub API', { skip: process.platform === 'linux' }, async () => {
+  const rel = releaseJson('0.2.15');
+  const urls = [];
+  const h = stubUpdater({
+    fetchImpl: async url => {
+      urls.push(String(url));
+      if (String(url) === LATEST_MANIFEST) return manifestResponse(rel);
+      throw new Error('不应回退 GitHub API');
+    },
+  });
+  try {
+    const s = await h.upd.check(true);
+    assert.equal(s.status, 'available');
+    assert.equal(s.latestVersion, '0.2.15');
+    assert.equal(s.notes, '修复若干问题');
+    assert.deepEqual(urls, [LATEST_MANIFEST]);
+  } finally { h.restore(); }
+});
+
+test('状态机:latest.json 缺失时回退 GitHub API', { skip: process.platform === 'linux' }, async () => {
+  const rel = releaseJson('0.2.15');
+  const urls = [];
+  const h = stubUpdater({
+    fetchImpl: async url => {
+      urls.push(String(url));
+      if (String(url) === LATEST_MANIFEST) return new Response('not found', { status: 404 });
+      return new Response(JSON.stringify(rel), { headers: { 'content-type': 'application/json' } });
+    },
+  });
+  try {
+    const s = await h.upd.check(true);
+    assert.equal(s.status, 'available');
+    assert.equal(urls.length, 2);
+    assert.equal(urls[0], LATEST_MANIFEST);
+    assert.match(urls[1], /api\.github\.com/);
+  } finally { h.restore(); }
+});
+
 // ── 状态机集成(createUpdater + 桩 fetch/app)─────────────────
 // 覆盖两类真实回归:① ready 状态被周期轮询推翻导致整包重下;
 // ② 下载失败后状态机卡死/错误不回显。
@@ -148,12 +195,27 @@ const releaseJson = latest => ({
   assets: makeReleaseAssets(latest).map(a => ({ ...a, size: 4096, browser_download_url: 'https://example.com/' + a.name, digest: 'sha256:' + 'f'.repeat(64) })),
 });
 
+const manifestFromRelease = rel => ({
+  schemaVersion: 1,
+  version: rel.tag_name.replace(/^v/, ''),
+  publishedAt: '2026-01-01T00:00:00Z',
+  releaseUrl: rel.html_url,
+  notes: rel.body,
+  assets: rel.assets.map(a => ({
+    name: a.name,
+    url: a.browser_download_url,
+    size: a.size,
+    sha256: String(a.digest || '').replace(/^sha256:/, ''),
+  })),
+});
+const manifestResponse = rel => new Response(JSON.stringify(manifestFromRelease(rel)), { headers: { 'content-type': 'application/json' } });
+
 test('状态机:自动检查失败 → 静默保持原状态,不写 error(验收:断网/限流静默跳过)', async () => {
   let calls = 0;
   const h = stubUpdater({ fetchImpl: async () => { calls++; throw new Error('rate limited'); } });
   try {
     const s1 = await h.upd.check(false);
-    assert.equal(calls, 1);
+    assert.equal(calls, 2, '先试 latest.json 再回退 GitHub API');
     assert.equal(s1.status, 'idle');
     assert.equal(s1.error, null);
   } finally { h.restore(); }
@@ -216,6 +278,7 @@ test('状态机:下载 → sha256 校验通过 → ready;同版本重复检查�
   let dlUsed = false;
   const h = stubUpdater({
     fetchImpl: async url => {
+      if (String(url) === LATEST_MANIFEST) return manifestResponse(rel);
       if (String(url).includes('api.github.com')) return new Response(apiBody, { headers: { 'content-type': 'application/json' } });
       dlUsed = true; return dlBody;
     },
@@ -280,6 +343,7 @@ test('自动更新:默认关闭；开启后 check → 自动下载 → sha256 �
   let downloads = 0, spawned = 0, quits = 0;
   const h = stubUpdater({
     fetchImpl: async url => {
+      if (String(url) === LATEST_MANIFEST) return manifestResponse(rel);
       if (String(url).includes('api.github.com')) return new Response(JSON.stringify(rel), { headers: { 'content-type': 'application/json' } });
       downloads++;
       return new Response(payload, { headers: { 'content-length': String(payload.length) } });
@@ -310,6 +374,7 @@ test('自动更新:没有 sha256 digest 的资产不自动安装', { skip: proce
   let downloads = 0, quits = 0;
   const h = stubUpdater({
     fetchImpl: async url => {
+      if (String(url) === LATEST_MANIFEST) return manifestResponse(rel);
       if (String(url).includes('api.github.com')) return new Response(JSON.stringify(rel), { headers: { 'content-type': 'application/json' } });
       downloads++;
       return new Response(new Uint8Array(8));

@@ -5,7 +5,7 @@ import { sendJSON } from "../http/respond.mjs";
 import { MAX_BODY_SIZE, STREAM_IDLE_TIMEOUT_MS, NONSTREAM_IDLE_TIMEOUT_MS, MAX_INFLIGHT, CLIENT_DRAIN_TIMEOUT_MS, UPSTREAM_RETRY_MAX, UPSTREAM_RETRY_BASE_MS } from "../limits.mjs";
 import { log } from "../log.mjs";
 import { MODELS } from "../protocol/models.mjs";
-import { isRetryableUpstreamError } from "../protocol/upstream.mjs";
+import { isRetryableUpstreamError, CC_VERSION, redactProxyUrl, UPSTREAM_PROXY } from "../protocol/upstream.mjs";
 import { handleChatCompletions } from "./chat.mjs";
 import { handleMessages } from "./messages.mjs";
 import { handleResponses } from "./responses.mjs";
@@ -133,6 +133,8 @@ server.listen(CFG.port, CFG.host, () => {
     url: `http://${CFG.host}:${CFG.port}`,
     api: CFG.apiBase,
     models: MODELS.length,
+    ccVersion: CC_VERSION,
+    upstreamProxy: redactProxyUrl(UPSTREAM_PROXY),
     session: 'content-derived x-session-id',
     zdr: CFG.zdr ? 'enabled (x-cmd-zdr: 1 on generation/init requests)' : 'off (CMD_ZDR=1 or per-request x-cmd-zdr: 1 to enable)',
     emptySystemPlaceholder: CFG.emptySystemPlaceholder ? 'on (space placeholder for requests without system prompt, issue #17)' : 'off',
