@@ -1,4 +1,4 @@
-// 模型清单(H4):静态内置 = command-code@1.100.1 包内权威清单(115 个,含最低套餐;另按官网 Provider API 当前列表补齐 3 个,共 118 个);
+// 模型清单(H4):静态内置 = command-code@1.100.1 包内权威清单(115 个,含最低套餐;另按官网 Provider API 当前列表补齐 4 个,共 119 个);
 // 动态 = /provider/v1/models(需 GOAT 及以上套餐,Go 套餐 403 时回落内置)。
 // refreshModels 供管理界面「一键刷新」:逐把启用的上游密钥试探,成功即更新动态缓存。
 import { CFG } from '../config.mjs';
@@ -8,7 +8,7 @@ import { listUpstreamKeys, getUpstreamKeyById } from '../store/keys.mjs';
 
 // 由 scripts/gen-models.mjs 从 command-code@1.100.1 包内
 // dist/bundled/command-code-knowledge/reference/models.md 生成(权威清单,含各模型最低套餐);
-// 上游目录更新后重跑该脚本同步；2026-12-23 按官网 GET https://api.commandcode.ai/provider/v1/models 补齐 3 个仅 API 列出的模型。
+// 上游目录更新后重跑该脚本同步；2026-12-23 按官网 GET https://api.commandcode.ai/provider/v1/models 补齐 3 个仅 API 列出的模型；2026-12-25 再按同一接口补 tencent/hy4.1-flash。
 const MODELS = [
   { id: "deepseek/deepseek-v4-pro", name: "DeepSeek V4 Pro", plan: "go" },
   { id: "deepseek/deepseek-v4-flash", name: "DeepSeek V4 Flash", plan: "go" },
@@ -59,6 +59,7 @@ const MODELS = [
   { id: "tencent/hy3-paid", name: "Tencent Hy3", plan: "go" },
   { id: "tencent/hy4", name: "Tencent Hy4", plan: "go" },
   { id: "tencent/hy4-flash", name: "Tencent Hy4 Flash", plan: "go" },
+  { id: "tencent/hy4.1-flash", name: "Tencent Hy4.1 Flash", plan: "go" },
   { id: "tencent/hy4-preview", name: "Tencent Hy4 Preview", plan: "go" },
   { id: "nvidia/nemotron-3-ultra-550b-a55b", name: "Nemotron 3 Ultra", plan: "go" },
   { id: "nvidia/nemotron-3.5-super-vl", name: "Nemotron 3.5 Super VL", plan: "go" },
@@ -291,12 +292,13 @@ function fetchPlanIdCached(apiKey) {
 }
 
 async function applyPlanFilter(models, apiKey) {
-  if (!CFG.useProviderModelsWithPlanFilter || !apiKey) return models;
+  const visible = models.filter(model => !model.hidden);
+  if (!CFG.useProviderModelsWithPlanFilter || !apiKey) return visible;
   const plan = await fetchPlanIdCached(apiKey);
-  if (!plan.ok || !plan.data) return models;
+  if (!plan.ok || !plan.data) return visible;
   const pricing = await fetchPricingRows();
-  if (!pricing.ok) return models;
-  return filterModelsByPlan(models, plan.data, pricing.data);
+  if (!pricing.ok) return visible;
+  return filterModelsByPlan(visible, plan.data, pricing.data);
 }
 
 // 列表和版本始终作为同一个快照更新。刷新失败时保留旧快照和刷新时间。
@@ -381,9 +383,10 @@ async function refreshModels() {
               data.data.every(m => typeof m?.id === 'string' && m.id.trim()) &&
               typeof version === 'string' && /^[\x21\x23-\x7e]+$/.test(version)) {
             const models = data.data.map(m => ({ id: m.id, name: m.name || m.id, hidden: m.hidden === true }));
+            const visibleCount = models.filter(model => !model.hidden).length;
             modelCatalog = { models, version, fetchedAt: Date.now() };
-            log('info', 'Models refreshed from Provider API', { count: models.length, keyId: k.id, catalogVersion: version });
-            return { source: 'upstream', count: models.length };
+            log('info', 'Models refreshed from Provider API', { count: visibleCount, hidden: models.length - visibleCount, keyId: k.id, catalogVersion: version });
+            return { source: 'upstream', count: visibleCount };
           }
         }
       } catch (e) {

@@ -2,6 +2,7 @@
 // (单价为官方公开价目,$/1M tokens,输入/输出/缓存读,部分厂商另计缓存写)。
 // 生成方式:一次性脚本解析 markdown 表格;上游价目更新时需重新生成。
 // 2026-12-23: 按 command-code@1.100.1 更新;官方 API 独有的 claude-sonnet-5-6 / claude-opus-5-6 / subquadratic/subq-savant-1.5 按官方模型页补齐(价格及套餐)。
+// 2026-12-25: 按官方模型页补齐 Tencent Hy4.1 Flash / Jev / Jev 1.14.0 / SubQ Snap 1.3;按 Provider API 给 amazon/ergo-1.0 补 cacheWrite 1.25。
 // plan 为该模型要求的最低套餐(官方排序 Go < GOAT < Pro < Max)。
 export interface CatalogEntry {
   id: string;
@@ -718,6 +719,20 @@ export const MODEL_CATALOG: CatalogEntry[] = [
     cacheWrite: null,
     plan: 'go',
     bestFor: 'low-cost Hy4 for coding, reasoning & agentic work'
+  },
+  {
+    id: 'tencent/hy4.1-flash',
+    name: 'Tencent Hy4.1 Flash',
+    context: '1.02M',
+    efforts: [
+      'high'
+    ],
+    priceIn: 0.07,
+    priceOut: 0.281,
+    cacheRead: 0.003,
+    cacheWrite: null,
+    plan: 'go',
+    bestFor: 'upgraded Hy4 Flash for coding, frontend & agentic work'
   },
   {
     id: 'tencent/hy4-preview',
@@ -1835,7 +1850,7 @@ export const MODEL_CATALOG: CatalogEntry[] = [
     priceIn: 1,
     priceOut: 3,
     cacheRead: 0.03,
-    cacheWrite: null,
+    cacheWrite: 1.25,
     plan: 'go',
     bestFor: '1M context, adjustable reasoning, tool calling'
   },
@@ -1870,6 +1885,42 @@ export const MODEL_CATALOG: CatalogEntry[] = [
     cacheWrite: null,
     plan: 'go',
     bestFor: 'long-context reasoning model with 4M context'
+  },
+  {
+    id: 'typesafe/jev',
+    name: 'Jev',
+    context: '32K',
+    efforts: null,
+    priceIn: 0.042,
+    priceOut: 0,
+    cacheRead: 0,
+    cacheWrite: null,
+    plan: 'goat',
+    bestFor: 'one calibrated yes/no, choice or score a script can branch on; answers with probabilities, never text.'
+  },
+  {
+    id: 'typesafe/jev-1.14.0',
+    name: 'Jev 1.14.0',
+    context: '32K',
+    efforts: null,
+    priceIn: 0.042,
+    priceOut: 0,
+    cacheRead: 0,
+    cacheWrite: null,
+    plan: 'goat',
+    bestFor: 'a pinned Jev release for scripts that need the same calibrated yes/no, choice or score answers on every call.'
+  },
+  {
+    id: 'subquadratic/subq-snap-1.3',
+    name: 'SubQ Snap 1.3',
+    context: '393K',
+    efforts: null,
+    priceIn: 0.02,
+    priceOut: 0,
+    cacheRead: 0.02,
+    cacheWrite: null,
+    plan: 'goat',
+    bestFor: 'calibrated yes/no, choice or score answers over long inputs, up to 393K tokens of state and questions.'
   }
 ];
 

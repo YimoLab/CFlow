@@ -12,6 +12,7 @@ const MODELS = [
   { id: 'minimax/minimax-m3-free', name: 'MiniMax M3 (Free)', hidden: true },
   { id: 'unknown-model' },
 ];
+const VISIBLE_MODEL_IDS = MODELS.filter(model => !model.hidden).map(model => model.id);
 const MOCK = join(dirname(fileURLToPath(import.meta.url)), 'pricing-fetch-mock.cjs');
 
 async function startModelProxy({ pricingStatus = 200, pricingFailFirst = 0, refreshMs = 60000 } = {}) {
@@ -87,7 +88,7 @@ test('v1/models filters denied rows and keeps models missing from pricing', asyn
 test('v1/models fails open when pricing is unavailable', async () => {
   const s = await startModelProxy({ pricingStatus: 503 });
   try {
-    assert.deepEqual(await modelIds(s.proxy), MODELS.map(model => model.id));
+    assert.deepEqual(await modelIds(s.proxy), VISIBLE_MODEL_IDS);
   } finally { await s.close(); }
 });
 
@@ -134,7 +135,7 @@ test('pricing refresh retries transient failures before falling back', async () 
 test('failed pricing refresh is not cached', async () => {
   const s = await startModelProxy({ pricingStatus: 503 });
   try {
-    assert.deepEqual(await modelIds(s.proxy), MODELS.map(model => model.id));
+    assert.deepEqual(await modelIds(s.proxy), VISIBLE_MODEL_IDS);
     s.setPricingStatus(200);
     assert.deepEqual(await modelIds(s.proxy), ['unknown-model']);
   } finally { await s.close(); }
@@ -144,7 +145,7 @@ test('failed subscription refresh is not cached', async () => {
   const s = await startModelProxy();
   try {
     s.state.subscriptionStatus = 503;
-    assert.deepEqual(await modelIds(s.proxy), MODELS.map(model => model.id));
+    assert.deepEqual(await modelIds(s.proxy), VISIBLE_MODEL_IDS);
     assert.equal(subscriptionCalls(s), 3, '5xx 应重试');
     s.state.subscriptionStatus = 200;
     assert.deepEqual(await modelIds(s.proxy), ['unknown-model']);
@@ -155,7 +156,7 @@ test('subscription 4xx is not retried', async () => {
   const s = await startModelProxy();
   try {
     s.state.subscriptionStatus = 401;
-    assert.deepEqual(await modelIds(s.proxy), MODELS.map(model => model.id));
+    assert.deepEqual(await modelIds(s.proxy), VISIBLE_MODEL_IDS);
     assert.equal(subscriptionCalls(s), 1);
   } finally { await s.close(); }
 });
@@ -172,5 +173,22 @@ test('expired cache is used when refresh keeps failing', async () => {
     assert.deepEqual(await modelIds(s.proxy), ['unknown-model'], '应降级到过期的旧结果而非全量');
     assert.equal(subscriptionCalls(s), 3, '过期后应尝试刷新');
     assert.equal(s.pricingCalls(), 3);
+  } finally { await s.close(); }
+});
+
+test('admin models refresh counts visible models only and cached list does not expose hidden models', async () => {
+  const s = await startModelProxy();
+  try {
+    const created = await s.proxy.post('/admin/api/upstream-keys', {
+      name: 'refresh-test', apiKey: 'user_refresh_key_0001',
+    });
+    assert.equal(created.status, 201);
+    const r = await fetch(s.proxy.base + '/admin/api/models/refresh', { method: 'POST' });
+    assert.equal(r.status, 200);
+    const json = await r.json();
+    assert.equal(json.source, 'upstream');
+    assert.equal(json.count, VISIBLE_MODEL_IDS.length);
+    const list = await (await s.proxy.get('/v1/models')).json();
+    assert.deepEqual(list.data.map(model => model.id), VISIBLE_MODEL_IDS);
   } finally { await s.close(); }
 });
