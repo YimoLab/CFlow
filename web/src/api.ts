@@ -98,7 +98,7 @@ export interface UsageRow {
 
 export interface Settings {
   port?: number; host?: string; apiBase?: string; clientVersion?: string; projectSlug?: string;
-  logFile?: string; logLevel?: string; zdr?: boolean; useProviderModels?: boolean;
+  logFile?: string; logLevel?: string; zdr?: boolean; useProviderModels?: boolean; useProviderModelsWithPlanFilter?: boolean;
   modelRefreshIntervalMs?: number; accountUsageRefreshMs?: number; allowDirectUpstreamKey?: boolean; logRetentionDays?: number;
   emptySystemPlaceholder?: boolean; dataDir?: string;
   /** 桌面版标题栏风格(仅非 macOS 生效):auto/windows → Windows 自绘;mac → 仿 macOS 交通灯 */

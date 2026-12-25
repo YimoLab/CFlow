@@ -318,6 +318,7 @@ Windows 设备身份**——CPU / 内存 / 时区 / MAC / MachineGuid / 主机�
 | `apiKey` | 空 | 上游 key 兜底：请求不带凭据时使用（env 无，仅配置） |
 | `logFile` / `logLevel` | 空 / `info` | 日志文件与级别（env `LOG_FILE`） |
 | `useProviderModels` | `true` | 动态拉取模型列表（env `CC_USE_PROVIDER_MODELS`） |
+| `useProviderModelsWithPlanFilter` | `false` | 使用当前 API Key 的订阅套餐过滤模型列表 |
 | `modelRefreshIntervalMs` | `300000` | 模型列表缓存时长 |
 | `zdr` | `false` | 附加 `x-cmd-zdr: 1` 头走 ZDR 通道（env `CMD_ZDR=1`） |
 | `cliMode` / `cliSessionMode` | `agent` / `interactive` | 信封与 lifecycle 枚举（env `CC_CLI_MODE` / `CC_CLI_SESSION_MODE`） |

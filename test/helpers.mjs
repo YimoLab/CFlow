@@ -102,7 +102,7 @@ export async function startMockUpstream(opts = {}) {
 }
 
 /** 在临时 cwd 中启动代理（复刻真实部署：server.mjs + src/ 与数据目录）。 */
-export async function startProxy({ upstreamPort, env = {}, cwd } = {}) {
+export async function startProxy({ upstreamPort, env = {}, cwd, execArgv = [] } = {}) {
   const port = await allocPort();
   const logs = [];
   // 自建的临时工作目录用完必须删；调用方传了 cwd 则由调用方负责。
@@ -113,7 +113,7 @@ export async function startProxy({ upstreamPort, env = {}, cwd } = {}) {
   if (!existsSync(join(workdir, 'config.json'))) {
     copyFileSync(join(REPO, 'config.default.json'), join(workdir, 'config.json'));
   }
-  const child = spawn(process.execPath, ['server.mjs'], {
+  const child = spawn(process.execPath, [...execArgv, 'server.mjs'], {
     cwd: workdir,
     env: { ...process.env, PORT: String(port), HOST: '127.0.0.1',
       CCP_DATA_DIR: workdir,

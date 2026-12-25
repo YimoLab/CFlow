@@ -32,7 +32,7 @@ const ENV_KNOBS = [
 // 表单态:数字字段用字符串承载中间输入
 interface FormState {
   port: string; host: string; apiBase: string; projectSlug: string;
-  zdr: boolean; useProviderModels: boolean; modelRefreshIntervalMs: string;
+  zdr: boolean; useProviderModels: boolean; useProviderModelsWithPlanFilter: boolean; modelRefreshIntervalMs: string;
   accountUsageRefreshMs: string;
   logLevel: string; logFile: string; logRetentionDays: string;
   allowDirectUpstreamKey: boolean;
@@ -109,6 +109,7 @@ export function Settings() {
           projectSlug: s.projectSlug ?? '',
           zdr: !!s.zdr,
           useProviderModels: !!s.useProviderModels,
+          useProviderModelsWithPlanFilter: !!s.useProviderModelsWithPlanFilter,
           modelRefreshIntervalMs: s.modelRefreshIntervalMs != null ? String(s.modelRefreshIntervalMs) : '',
           accountUsageRefreshMs: s.accountUsageRefreshMs != null ? String(s.accountUsageRefreshMs) : '',
           logLevel: LOG_LEVELS.includes(s.logLevel ?? '') ? (s.logLevel as string) : 'info',
@@ -159,6 +160,7 @@ export function Settings() {
         port: Number(form.port.trim()),
         zdr: form.zdr,
         useProviderModels: form.useProviderModels,
+        useProviderModelsWithPlanFilter: form.useProviderModelsWithPlanFilter,
         modelRefreshIntervalMs: Number(form.modelRefreshIntervalMs.trim()),
         accountUsageRefreshMs: Number(form.accountUsageRefreshMs.trim()),
         logLevel: form.logLevel,
@@ -315,6 +317,8 @@ export function Settings() {
               on={form.zdr} onChange={v => set('zdr', v)} />
             <ToggleRow title="使用上游模型列表" hint="关闭则使用内置模型清单"
               on={form.useProviderModels} onChange={v => set('useProviderModels', v)} />
+            <ToggleRow title="按套餐过滤模型列表" hint="只显示当前 API Key 订阅套餐可用的模型"
+              on={form.useProviderModelsWithPlanFilter} onChange={v => set('useProviderModelsWithPlanFilter', v)} />
           </CardBody>
         </Card>
 

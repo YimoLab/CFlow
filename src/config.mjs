@@ -34,6 +34,7 @@ export function defaults() {
     logFile: '',
     logLevel: 'info',
     useProviderModels: true,
+    useProviderModelsWithPlanFilter: false,
     modelRefreshIntervalMs: 5 * 60 * 1000,  // 5 minutes
     accountUsageRefreshMs: 5 * 60 * 1000,  // 账号用量自动刷新间隔(0 = 关闭);同时驱动窗口轮转状态的收敛
     zdr: false,

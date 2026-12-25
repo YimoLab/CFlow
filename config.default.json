@@ -8,6 +8,7 @@
   "logFile": "",
   "logLevel": "info",
   "useProviderModels": true,
+  "useProviderModelsWithPlanFilter": false,
   "modelRefreshIntervalMs": 300000,
   "accountUsageRefreshMs": 300000,
   "zdr": false

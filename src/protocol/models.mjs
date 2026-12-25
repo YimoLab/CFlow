@@ -130,15 +130,184 @@ const MODELS = [
   { id: "subquadratic/subq-savant-1.4", name: "SubQ Savant 1.4", plan: "go" },
 ];
 
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+// ── 动态模型列表 ────────────────────────────────────
+
+function isPricingRow(value) {
+  return value && typeof value === 'object' && !Array.isArray(value)
+    && typeof value.id === 'string'
+    && value.availability && typeof value.availability === 'object'
+    && !Array.isArray(value.availability);
+}
+
+function findPricingRows(value) {
+  if (Array.isArray(value)) {
+    for (const child of value) {
+      const nested = findPricingRows(child);
+      if (nested.length) return nested;
+    }
+  } else if (value && typeof value === 'object') {
+    if (Array.isArray(value.rows)) {
+      const rows = value.rows.filter(isPricingRow);
+      if (rows.length === value.rows.length && rows.length) return rows;
+    }
+    for (const child of Object.values(value)) {
+      const nested = findPricingRows(child);
+      if (nested.length) return nested;
+    }
+  }
+  return [];
+}
+
+function extractPricingRows(rsc) {
+  for (const line of rsc.split(/\r?\n/)) {
+    const separator = line.indexOf(':');
+    if (separator < 0) continue;
+    try {
+      const rows = findPricingRows(JSON.parse(line.slice(separator + 1)));
+      if (rows.length) return rows;
+    } catch { /* RSC also contains non-JSON control records. */ }
+  }
+  return [];
+}
+
+function filterModelsByPlan(models, planId, rows) {
+  if (!planId) return models;
+  const modelKey = id => String(id).split('/').pop().toLowerCase().replace(/[^a-z0-9]/g, '');
+  const keysFor = item => [item.id, item.name].filter(Boolean).map(modelKey);
+  const availability = new Map();
+  for (const row of rows.filter(isPricingRow)) {
+    for (const key of keysFor(row)) availability.set(key, row.availability);
+  }
+  return models.filter(model =>
+    !model.hidden &&
+    !keysFor(model).some(key => availability.get(key)?.[planId] === false));
+}
+
+// 套餐过滤所需的两份数据（订阅 planId、pricing 表）只缓存成功结果。
+// 刷新失败先重试；重试仍失败则降级用最后一次成功的结果（即使已过期），
+// 从没成功过才返回 null（调用方据此不过滤，输出全量）。失败本身不缓存，下次请求会再试。
+const planFilterCache = new Map();      // apiKey → { data: planId|null, expiresAt }
+const planFilterInFlight = new Map();
+const pricingRowsState = { cache: null, inFlight: null };
+const PLAN_FILTER_ATTEMPTS = 3;
+const PLAN_FILTER_RETRY_BASE_MS = 300;
+
+/** 不值得重试的失败（如 401/403、页面结构变了）：重试也只会得到同样结果。 */
+class NonRetryableError extends Error {}
+
+async function withRetry(load) {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await load();
+    } catch (e) {
+      if (e instanceof NonRetryableError || attempt >= PLAN_FILTER_ATTEMPTS) throw e;
+      await sleep(PLAN_FILTER_RETRY_BASE_MS * 2 ** (attempt - 1));
+    }
+  }
+}
+
+/**
+ * 读缓存或刷新。entry 由 getEntry/setEntry 存取，并发刷新共用 inFlight。
+ * 返回 { data, ok }：ok=false 表示本次刷新失败且没有任何历史成功结果。
+ */
+async function cachedRefresh({ what, getEntry, setEntry, getInFlight, setInFlight, load }) {
+  const entry = getEntry();
+  if (entry && entry.expiresAt > Date.now()) return { data: entry.data, ok: true };
+  const pending = getInFlight();
+  if (pending) return pending;
+
+  const p = withRetry(load)
+    .then(data => {
+      setEntry({ data, expiresAt: Date.now() + CFG.modelRefreshIntervalMs });
+      return { data, ok: true };
+    })
+    .catch(e => {
+      const stale = getEntry();
+      if (stale) {
+        log('warn', `${what} refresh failed, using last known result`, { error: e.message });
+        return { data: stale.data, ok: true };
+      }
+      log('warn', `${what} refresh failed, using unfiltered list`, { error: e.message });
+      return { data: null, ok: false };
+    })
+    .finally(() => setInFlight(null));
+  setInFlight(p);
+  return p;
+}
+
+function httpStatusError(what, response) {
+  try { response.body?.cancel?.(); } catch {}
+  const msg = `${what} HTTP ${response.status}`;
+  // 4xx（除 408/429）是确定性失败，不重试
+  const s = response.status;
+  return s >= 400 && s < 500 && s !== 408 && s !== 429 ? new NonRetryableError(msg) : new Error(msg);
+}
+
+async function fetchPlanId(apiKey) {
+  const subscription = await fetch(`${CFG.apiBase}/alpha/billing/subscriptions`, {
+    headers: { 'x-api-key': apiKey },
+    signal: AbortSignal.timeout(10000),
+  });
+  if (!subscription.ok) throw httpStatusError('subscription', subscription);
+  const subscriptionBody = await subscription.json();
+  // 成功响应但没有 planId（如无订阅）是有效结果，照常缓存，不当失败处理
+  const planId = subscriptionBody?.data?.planId;
+  return typeof planId === 'string' && planId ? planId : null;
+}
+
+async function fetchPricingRowsOnce() {
+  const pricing = await fetch('https://commandcode.ai/docs/resources/pricing-limits', {
+    headers: { rsc: '1' },
+    signal: AbortSignal.timeout(10000),
+  });
+  if (!pricing.ok) throw httpStatusError('pricing', pricing);
+  const rows = extractPricingRows(await pricing.text());
+  if (!rows.length) throw new NonRetryableError('pricing model rows not recognized');
+  return rows;
+}
+
+function fetchPricingRows() {
+  return cachedRefresh({
+    what: 'Pricing model rows',
+    getEntry: () => pricingRowsState.cache,
+    setEntry: entry => { pricingRowsState.cache = entry; },
+    getInFlight: () => pricingRowsState.inFlight,
+    setInFlight: p => { pricingRowsState.inFlight = p; },
+    load: fetchPricingRowsOnce,
+  });
+}
+
+function fetchPlanIdCached(apiKey) {
+  return cachedRefresh({
+    what: 'Plan subscription',
+    getEntry: () => planFilterCache.get(apiKey),
+    setEntry: entry => planFilterCache.set(apiKey, entry),
+    getInFlight: () => planFilterInFlight.get(apiKey),
+    setInFlight: p => { if (p) planFilterInFlight.set(apiKey, p); else planFilterInFlight.delete(apiKey); },
+    load: () => fetchPlanId(apiKey),
+  });
+}
+
+async function applyPlanFilter(models, apiKey) {
+  if (!CFG.useProviderModelsWithPlanFilter || !apiKey) return models;
+  const plan = await fetchPlanIdCached(apiKey);
+  if (!plan.ok || !plan.data) return models;
+  const pricing = await fetchPricingRows();
+  if (!pricing.ok) return models;
+  return filterModelsByPlan(models, plan.data, pricing.data);
+}
+
 // 列表和版本始终作为同一个快照更新。刷新失败时保留旧快照和刷新时间。
 let modelCatalog = null;
 
 async function fetchModels(apiKey) {
   const cached = modelCatalog;
   if (cached && Date.now() - cached.fetchedAt < CFG.modelRefreshIntervalMs) {
-    return cached.models;
+    return applyPlanFilter(cached.models, apiKey);
   }
-  if (!apiKey || !CFG.useProviderModels) return MODELS;
+  if (!apiKey || !CFG.useProviderModels) return applyPlanFilter(MODELS, apiKey);
 
   // 目录接口使用匿名请求。仅当本地有对应的有效列表时才发送条件头。
   const fetchCatalog = (version) => fetch(`${CFG.apiBase}/provider/v1/models?view=client`, {
@@ -152,7 +321,7 @@ async function fetchModels(apiKey) {
       if (cached) {
         // 并发刷新可能已经写入另一版目录，不能让旧响应覆盖新快照。
         if (modelCatalog === cached) cached.fetchedAt = Date.now();
-        return modelCatalog.models;
+        return applyPlanFilter(modelCatalog.models, apiKey);
       }
       response = await fetchCatalog();
     }
@@ -168,16 +337,16 @@ async function fetchModels(apiKey) {
         data.data.some(m => typeof m?.id !== 'string' || !m.id.trim())) {
       throw new Error('Empty or invalid model list');
     }
-    const models = data.data.map(m => ({ id: m.id, name: m.name || m.id }));
-    if (modelCatalog !== cached) return modelCatalog.models;
+    const models = data.data.map(m => ({ id: m.id, name: m.name || m.id, hidden: m.hidden === true }));
+    if (modelCatalog !== cached) return applyPlanFilter(modelCatalog.models, apiKey);
     modelCatalog = { models, version, fetchedAt: Date.now() };
     log('info', 'Fetched models from Provider API', { count: models.length, catalogVersion: version });
-    return models;
+    return applyPlanFilter(models, apiKey);
   } catch (e) {
     log('warn', 'Provider models fetch failed', {
       error: e.message, fallback: modelCatalog ? 'cached' : 'hardcoded',
     });
-    return modelCatalog?.models ?? MODELS;
+    return applyPlanFilter(modelCatalog?.models ?? MODELS, apiKey);
   }
 }
 
@@ -211,7 +380,7 @@ async function refreshModels() {
           if (Array.isArray(data?.data) && data.data.length &&
               data.data.every(m => typeof m?.id === 'string' && m.id.trim()) &&
               typeof version === 'string' && /^[\x21\x23-\x7e]+$/.test(version)) {
-            const models = data.data.map(m => ({ id: m.id, name: m.name || m.id }));
+            const models = data.data.map(m => ({ id: m.id, name: m.name || m.id, hidden: m.hidden === true }));
             modelCatalog = { models, version, fetchedAt: Date.now() };
             log('info', 'Models refreshed from Provider API', { count: models.length, keyId: k.id, catalogVersion: version });
             return { source: 'upstream', count: models.length };
